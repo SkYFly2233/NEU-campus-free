@@ -76,6 +76,9 @@ PROCESS-NAME,com.wheeltop.ride
 PROCESS-NAME,com.giantkunshan.giant
 PROCESS-NAME,com.vivo.vivotws
 
+# 安卓游戏直连（防代理延迟/掉线）
+PROCESS-NAME,com.hypergryph.arknights
+
 # ------------------------------------------------------------------------------
 # 二、桌面端进程名区（Windows / macOS Process Names）
 # ------------------------------------------------------------------------------
