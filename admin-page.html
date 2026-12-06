@@ -151,7 +151,7 @@
   <dialog id="server-quota-dialog">
     <form class="dialog-body" id="server-quota-form">
       <h2 class="dialog-title">设置服务器月流量</h2>
-      <p class="dialog-copy">这是所有不限额用户和管理员订阅共同显示的总流量上限。每个自然月自动重新统计，默认 4 TB。</p>
+      <p class="dialog-copy">这是所有不限额（0 GB）用户共享的服务器月流量上限。每个自然月自动重新统计，默认 4 TB。</p>
       <div class="field"><label for="server-quota-input">月流量上限（TB）</label><input id="server-quota-input" type="number" min="0.01" step="0.01" value="4" inputmode="decimal" required><div class="help">必须大于 0；修改后会立即更新网页、订阅进度条和整体流量检测组</div></div>
       <div class="dialog-actions"><button class="button" data-close="server-quota-dialog" type="button">取消</button><button class="button primary" type="submit">保存设置</button></div>
     </form>
@@ -200,7 +200,8 @@
         const displayTotal = user.display_total_bytes;
         const displayUsed = user.display_used_bytes;
         const percent = displayTotal ? Math.min(100, displayUsed / displayTotal * 100) : 0;
-        const level = percent >= 100 ? 'over' : percent >= 80 ? 'warning' : '';
+        const over = displayTotal > 0 && (displayUsed >= displayTotal || (user.uses_server_quota && user.display_remaining_bytes <= 0));
+        const level = over ? 'over' : percent >= 80 ? 'warning' : '';
         return { displayTotal, displayUsed, percent, level };
       }
       function fillRow(row, user) {
@@ -211,7 +212,7 @@
         row.querySelector('[data-field="used"]').textContent = formatBytes(user.used_bytes);
         row.querySelector('[data-field="used-display"]').textContent = formatBytes(quota.displayUsed);
         row.querySelector('[data-field="total-display"]').textContent = formatBytes(quota.displayTotal);
-        row.querySelector('[data-field="remaining"]').textContent = `${user.uses_server_quota ? '共享服务器月流量' : '个人限额'} · 可用 ${formatBytes(user.display_remaining_bytes)}`;
+        row.querySelector('[data-field="remaining"]').textContent = `${user.uses_server_quota ? '共享服务器月流量 · 服务器可用' : '个人限额 · 可用'} ${formatBytes(user.display_remaining_bytes)}`;
         const bar = row.querySelector('[data-field="bar"]');
         bar.style.width = `${quota.percent}%`;
         bar.className = `bar ${quota.level}`;

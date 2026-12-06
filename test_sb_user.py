@@ -163,6 +163,14 @@ rules:
         self.assertIn('id="live-speed"', admin_page)
         self.assertIn("formatBytes(user.used_bytes)", admin_page)
         self.assertIn(", 1000);", admin_page)
+        embedded_manager = re.search(
+            r"<< 'SB_USER_MANAGER_B64'\n(.*?)\nSB_USER_MANAGER_B64", shell, re.S
+        )
+        self.assertIsNotNone(embedded_manager)
+        self.assertEqual(
+            base64.b64decode(embedded_manager.group(1)).decode("utf-8"),
+            SCRIPT.read_text(encoding="utf-8"),
+        )
         embedded_page = re.search(
             r"<< 'SB_USER_ADMIN_PAGE_B64'\n(.*?)\nSB_USER_ADMIN_PAGE_B64", shell, re.S
         )
@@ -317,6 +325,82 @@ rules:
                 (sb_user.CONF_DIR / "13_tuic_inbounds.json").read_text(encoding="utf-8")
             )["inbounds"][0]
             self.assertEqual(tuic_base_after_init["listen"], "127.0.0.1")
+        finally:
+            conn.close()
+
+    def test_zero_quota_users_show_personal_usage_and_hide_other_users(self):
+        conn = sb_user.connect()
+        try:
+            sb_user.cmd_init(conn, argparse.Namespace())
+            sb_user.cmd_add(conn, argparse.Namespace(username="admin", quota_gb="0"))
+            sb_user.cmd_add(conn, argparse.Namespace(username="shared", quota_gb="0"))
+            sb_user.cmd_add(conn, argparse.Namespace(username="alice", quota_gb="10"))
+            conn.execute(
+                "UPDATE users SET upload_bytes=?,download_bytes=? WHERE username='admin'",
+                (1 * sb_user.GIB, 2 * sb_user.GIB),
+            )
+            conn.execute(
+                "UPDATE users SET upload_bytes=?,download_bytes=? WHERE username='shared'",
+                (3 * sb_user.GIB, 4 * sb_user.GIB),
+            )
+            conn.execute(
+                "UPDATE users SET upload_bytes=?,download_bytes=? WHERE username='alice'",
+                (5 * sb_user.GIB, 6 * sb_user.GIB),
+            )
+            conn.commit()
+            sb_user.render_subscriptions(conn)
+
+            everyone = sb_user.all_users(conn)
+            admin = sb_user.get_user(conn, "admin")
+            shared = sb_user.get_user(conn, "shared")
+            alice = sb_user.get_user(conn, "alice")
+            monthly_quota = sb_user.server_monthly_quota(conn)
+            total_used = 21 * sb_user.GIB
+            expected_server_remaining = monthly_quota - total_used
+
+            self.assertEqual(
+                sb_user.subscription_userinfo_header(admin, everyone, monthly_quota),
+                f"upload={1 * sb_user.GIB}; download={2 * sb_user.GIB}; total={monthly_quota}",
+            )
+            self.assertEqual(
+                sb_user.subscription_userinfo_header(shared, everyone, monthly_quota),
+                f"upload={3 * sb_user.GIB}; download={4 * sb_user.GIB}; total={monthly_quota}",
+            )
+            self.assertEqual(
+                sb_user.subscription_userinfo_header(alice, everyone, monthly_quota),
+                f"upload={5 * sb_user.GIB}; download={6 * sb_user.GIB}; total={10 * sb_user.GIB}",
+            )
+
+            payload = sb_user.web_users_payload(conn, admin)
+            by_name = {item["username"]: item for item in payload["users"]}
+            self.assertEqual(payload["totals"]["used_bytes"], total_used)
+            self.assertEqual(payload["server_monthly_remaining_bytes"], expected_server_remaining)
+            self.assertEqual(by_name["admin"]["display_used_bytes"], 3 * sb_user.GIB)
+            self.assertEqual(by_name["admin"]["display_total_bytes"], monthly_quota)
+            self.assertEqual(by_name["admin"]["display_remaining_bytes"], expected_server_remaining)
+            self.assertTrue(by_name["admin"]["uses_server_quota"])
+            self.assertEqual(by_name["shared"]["display_used_bytes"], 7 * sb_user.GIB)
+            self.assertEqual(by_name["shared"]["display_total_bytes"], monthly_quota)
+            self.assertEqual(by_name["shared"]["display_remaining_bytes"], expected_server_remaining)
+            self.assertTrue(by_name["shared"]["uses_server_quota"])
+            self.assertEqual(by_name["alice"]["display_used_bytes"], 11 * sb_user.GIB)
+            self.assertEqual(by_name["alice"]["display_total_bytes"], 10 * sb_user.GIB)
+            self.assertEqual(by_name["alice"]["display_remaining_bytes"], 0)
+            self.assertFalse(by_name["alice"]["uses_server_quota"])
+
+            admin_config = (sb_user.USERS_DIR / admin["token"] / "clash-campus-free").read_text(encoding="utf-8")
+            shared_config = (sb_user.USERS_DIR / shared["token"] / "clash-campus-free").read_text(encoding="utf-8")
+            self.assertEqual(admin_config.count("    type: direct"), 4)
+            self.assertIn("📊 月流量总计 已用21.00 GB", admin_config)
+            self.assertIn("📊 管理员 admin 已用3.00 GB", admin_config)
+            self.assertIn("📊 用户 shared 已用7.00 GB", admin_config)
+            self.assertIn("📊 用户 ⚠️超额 alice 已用11.00 GB", admin_config)
+
+            self.assertEqual(shared_config.count("    type: direct"), 1)
+            self.assertIn("📊 用户 shared 已用7.00 GB 共享可用", shared_config)
+            self.assertNotIn("月流量总计", shared_config)
+            self.assertNotIn("管理员 admin", shared_config)
+            self.assertNotIn("alice", shared_config)
         finally:
             conn.close()
 

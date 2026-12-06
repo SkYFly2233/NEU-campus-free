@@ -233,23 +233,36 @@ def set_server_monthly_quota(conn: sqlite3.Connection, quota_bytes: int) -> None
     conn.commit()
 
 
-def subscription_usage(row: sqlite3.Row, everyone: list[sqlite3.Row], server_quota: int) -> dict[str, object]:
-    shared = bool(row["is_admin"]) or row["quota_bytes"] == 0
-    if shared:
-        upload = sum(item["upload_bytes"] for item in everyone)
-        download = sum(item["download_bytes"] for item in everyone)
-        total = server_quota
-    else:
-        upload = row["upload_bytes"]
-        download = row["download_bytes"]
-        total = row["quota_bytes"]
+def server_usage(everyone: list[sqlite3.Row], server_quota: int) -> dict[str, int]:
+    upload = sum(item["upload_bytes"] for item in everyone)
+    download = sum(item["download_bytes"] for item in everyone)
     used = upload + download
     return {
         "upload_bytes": upload,
         "download_bytes": download,
         "used_bytes": used,
+        "total_bytes": server_quota,
+        "remaining_bytes": max(server_quota - used, 0),
+    }
+
+
+def subscription_usage(row: sqlite3.Row, everyone: list[sqlite3.Row], server_quota: int) -> dict[str, object]:
+    upload = row["upload_bytes"]
+    download = row["download_bytes"]
+    used = upload + download
+    shared = row["quota_bytes"] == 0
+    if shared:
+        total = server_quota
+        remaining = server_usage(everyone, server_quota)["remaining_bytes"]
+    else:
+        total = row["quota_bytes"]
+        remaining = max(total - used, 0)
+    return {
+        "upload_bytes": upload,
+        "download_bytes": download,
+        "used_bytes": used,
         "total_bytes": total,
-        "remaining_bytes": max(total - used, 0),
+        "remaining_bytes": remaining,
         "uses_server_quota": shared,
     }
 
@@ -449,24 +462,24 @@ def usage_proxy_name(row: sqlite3.Row, server_quota: int, server_remaining: int)
 def subscription_summary_proxy_name(
     row: sqlite3.Row, everyone: list[sqlite3.Row], server_quota: int
 ) -> str:
-    usage = subscription_usage(row, everyone, server_quota)
-    if usage["uses_server_quota"]:
+    totals = server_usage(everyone, server_quota)
+    if row["is_admin"]:
         return (
-            f"📊 月流量总计 已用{fmt_traffic(usage['used_bytes'])} "
-            f"可用{fmt_traffic(usage['remaining_bytes'])} 上限{fmt_traffic(usage['total_bytes'])}"
+            f"📊 月流量总计 已用{fmt_traffic(totals['used_bytes'])} "
+            f"可用{fmt_traffic(totals['remaining_bytes'])} 上限{fmt_traffic(totals['total_bytes'])}"
         )
-    return usage_proxy_name(row, server_quota, max(server_quota - usage["used_bytes"], 0))
+    return usage_proxy_name(row, server_quota, totals["remaining_bytes"])
 
 
 def add_usage_proxy_group(
     config: str, row: sqlite3.Row, everyone: list[sqlite3.Row], server_quota: int
 ) -> str:
     """Insert one fixed usage group backed only by local direct display items."""
-    usage = subscription_usage(row, everyone, server_quota)
-    if usage["uses_server_quota"]:
+    totals = server_usage(everyone, server_quota)
+    if row["is_admin"]:
         names = [subscription_summary_proxy_name(row, everyone, server_quota)]
         names.extend(
-            usage_proxy_name(item, server_quota, usage["remaining_bytes"])
+            usage_proxy_name(item, server_quota, totals["remaining_bytes"])
             for item in everyone
         )
     else:
