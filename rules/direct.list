@@ -1,0 +1,166 @@
+# ==============================================================================
+# direct.list - 强制直连的三端规则集（behavior: classical, format: text）
+# ==============================================================================
+# 【语法硬性规范】
+# 1. 每行仅允许写「规则类型,匹配值」（IP 类规则可带 ,no-resolve），严禁在行尾添加策略组名称！
+# 2. 文件不可完全为空，即使某分区暂未添加条目也必须保留 # 注释行。
+# 3. 本文件优先级高于 sub1.list、sub2.list、国内流量与兜底模式。
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 一、安卓端包名区（Android Package Names - 手机与平板共用）
+# ------------------------------------------------------------------------------
+# 校园网登录（东北大学）
+PROCESS-NAME,com.lalala.fangs.neunet
+
+# 组网、远程控制、串流与 NAS（注：Tailscale 与 Moonlight 同步在 com.box.app 黑名单中绕过）
+PROCESS-NAME,com.tailscale.ipn
+PROCESS-NAME,com.limelight
+PROCESS-NAME,com.limelight.qiin
+PROCESS-NAME,com.netease.uuremote
+PROCESS-NAME,youqu.android.todesk
+PROCESS-NAME,com.valvesoftware.steamlink
+PROCESS-NAME,com.realvnc.viewer.android
+PROCESS-NAME,com.proxmox.app.pve_flutter_frontend
+PROCESS-NAME,com.trim.app
+PROCESS-NAME,net.openvpn.openvpn
+
+# 通讯与网盘（IPv6 友好 & 免流体验差，与桌面端保持一致；B站已移出归入可选免流）
+PROCESS-NAME,com.tencent.mm
+PROCESS-NAME,com.tencent.mobileqq
+PROCESS-NAME,com.baidu.netdisk
+PROCESS-NAME,com.baidu.netdisk.samsung
+
+# 小米 / HyperOS 自家业务全直连（推送、钱包、查找、米家、云服务、相册、商店、系统更新、互联）
+PROCESS-NAME,com.xiaomi.xmsf
+PROCESS-NAME,com.xiaomi.account
+PROCESS-NAME,com.mipay.wallet
+PROCESS-NAME,com.fido.xiaomi.uafclient
+PROCESS-NAME,com.miui.findmy
+PROCESS-NAME,com.xiaomi.smarthome
+PROCESS-NAME,com.mi.health
+PROCESS-NAME,com.miui.cloudservice
+PROCESS-NAME,com.miui.cloudservice.sysbase
+PROCESS-NAME,com.miui.gallery
+PROCESS-NAME,com.xiaomi.market
+PROCESS-NAME,com.android.updater
+PROCESS-NAME,com.xiaomi.shop
+PROCESS-NAME,com.xiaomi.mirror
+PROCESS-NAME,com.milink.service
+
+# 银行、支付、政务、出行、身份认证与运营商（避免校园网开免流时触发异地风控或异常）
+PROCESS-NAME,com.eg.android.AlipayGphone
+PROCESS-NAME,cmb.pb
+PROCESS-NAME,com.chinamworld.bocmbci
+PROCESS-NAME,com.unionpay
+PROCESS-NAME,com.jd.jrapp
+PROCESS-NAME,cn.hsa.app
+PROCESS-NAME,com.tmri.app.main
+PROCESS-NAME,com.service.android.gov.cn
+PROCESS-NAME,cn.com.chsi.chsiapp
+PROCESS-NAME,cn.cyberIdentity.certification
+PROCESS-NAME,com.demo.antizha
+PROCESS-NAME,com.MobileTicket
+PROCESS-NAME,com.autonavi.minimap
+PROCESS-NAME,com.umetrip.android.msky.app
+PROCESS-NAME,com.sankuai.meituan
+PROCESS-NAME,com.dianping.v1
+PROCESS-NAME,com.cainiao.wireless
+PROCESS-NAME,com.greenpoint.android.mc10086.activity
+PROCESS-NAME,com.sinovatech.unicom.ui
+PROCESS-NAME,com.ct.client
+
+# 宿舍生活与随身硬件控制（校园洗衣机、骑行变速/码表、蓝牙耳机）
+PROCESS-NAME,com.midea.vm.washer
+PROCESS-NAME,com.wheeltop.ride
+PROCESS-NAME,com.giantkunshan.giant
+PROCESS-NAME,com.vivo.vivotws
+
+# ------------------------------------------------------------------------------
+# 二、桌面端进程名区（Windows / macOS Process Names）
+# ------------------------------------------------------------------------------
+# 通讯与网盘（IPv6 友好直连应用）
+PROCESS-NAME,QQ.exe
+PROCESS-NAME,Weixin.exe
+PROCESS-NAME,WeChat.exe
+PROCESS-NAME,BaiduNetdisk.exe
+PROCESS-NAME,baidunetdiskhost.exe
+PROCESS-NAME,BaiduNetdiskUnite.exe
+
+# 远程控制、组网与串流软件（注：PICO/Meta VR 不写进程，局域网串流自动命中 private_ip 直连，公网服务器走免流）
+PROCESS-NAME,tailscaled.exe
+PROCESS-NAME,tailscale-ipn.exe
+PROCESS-NAME,GameViewer.exe
+PROCESS-NAME,GameViewerServer.exe
+PROCESS-NAME,GameViewerService.exe
+PROCESS-NAME,GameViewerHealthd.exe
+PROCESS-NAME,Moonlight.exe
+PROCESS-NAME,moonlight.exe
+PROCESS-NAME,Sunshine.exe
+PROCESS-NAME,sunshinesvc.exe
+PROCESS-NAME,ToDesk.exe
+PROCESS-NAME,AweSun.exe
+PROCESS-NAME,rustdesk.exe
+PROCESS-NAME,parsecd.exe
+PROCESS-NAME,pservice.exe
+PROCESS-NAME,cloudplayplus_desktop.exe
+PROCESS-NAME,cloudplayplus_desktop_svc.exe
+
+# 游戏加速器直连（避免与代理套娃冲突；游戏平台与二游默认走免流）
+PROCESS-NAME,leigod_launcher.exe
+PROCESS-NAME,biubiu.exe
+PROCESS-NAME,GamePP.exe
+PROCESS-NAME,GamePPLite.exe
+
+# 游戏本体直连（仅游戏本体直连保低延迟，Steam/Xbox 商店下载仍走免流）
+# 极限竞速：地平线系列（Forza Horizon 3/4/5/6，含 Steam & Xbox/微软商店版进程名）
+PROCESS-NAME,ForzaHorizon5.exe
+PROCESS-NAME,ForzaHorizon4.exe
+PROCESS-NAME,ForzaHorizon3.exe
+PROCESS-NAME,forza_x64_release_final.exe
+PROCESS-NAME,ForzaHorizon6.exe
+
+# ------------------------------------------------------------------------------
+# 三、通用域名区（校内站点、高校 PT、网盘、小米全系与走免流易异常的站点）
+# ------------------------------------------------------------------------------
+DOMAIN-SUFFIX,neu.edu.cn
+DOMAIN-SUFFIX,byr.pt
+DOMAIN,pan.baidu.com
+DOMAIN-SUFFIX,csdn.net
+DOMAIN-SUFFIX,csdnimg.cn
+DOMAIN-SUFFIX,forzamotorsport.net
+DOMAIN-SUFFIX,forzaracingchampionship.com
+
+# 小米全系域名（HyperOS 更新、MiPush、云服务、相册、米家、钱包、商城、社区）
+DOMAIN-SUFFIX,mi.com
+DOMAIN-SUFFIX,miui.com
+DOMAIN-SUFFIX,xiaomi.com
+DOMAIN-SUFFIX,xiaomi.net
+DOMAIN-SUFFIX,xiaomicp.com
+DOMAIN-SUFFIX,mi-img.com
+DOMAIN-SUFFIX,mifile.cn
+DOMAIN-SUFFIX,mipay.com
+DOMAIN-SUFFIX,duokan.com
+
+# ------------------------------------------------------------------------------
+# 四、校园网网段直连（东北大学；no-resolve 避免对域名规则触发 DNS）
+# ------------------------------------------------------------------------------
+IP-CIDR,202.118.0.0/19,no-resolve
+IP-CIDR,202.199.0.0/20,no-resolve
+IP-CIDR,210.30.192.0/20,no-resolve
+IP-CIDR,219.216.64.0/18,no-resolve
+IP-CIDR,58.154.160.0/19,no-resolve
+IP-CIDR,58.154.192.0/18,no-resolve
+IP-CIDR,118.202.0.0/19,no-resolve
+IP-CIDR,118.202.32.0/20,no-resolve
+
+# ------------------------------------------------------------------------------
+# 五、内网及本地网段直连
+# ------------------------------------------------------------------------------
+IP-CIDR,172.16.0.0/12,no-resolve
+IP-CIDR,100.64.0.0/10,no-resolve
+IP-CIDR,192.168.0.0/16,no-resolve
+IP-CIDR,10.0.0.0/8,no-resolve
+IP-CIDR,127.0.0.0/8,no-resolve
+IP-CIDR,169.254.0.0/16,no-resolve
+IP-CIDR,224.0.0.0/4,no-resolve

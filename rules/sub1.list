@@ -1,0 +1,185 @@
+# ==============================================================================
+# sub1.list - 「必需代理」白名单规则集（behavior: classical, format: text）
+# ==============================================================================
+# 【定位说明】
+# 本文件只收录「本身必须有代理/VPN 才能正常使用的国外网站与工具」。
+# 命中本列表的流量走「必需代理」策略组（默认「订阅一」IPv6 免流；离校无 IPv6 时可一键切「订阅二」）。
+# 本来直连就能用、仅为了校园网免流才走订阅一的国内软件（如夸克、B站、抖音、钉钉、
+# 腾讯会议、明日方舟、异环、Steam/Xbox 下载等）**无需写入本文件**，由「可选免流」与「兜底模式」统一控制。
+#
+# 【语法硬性规范】
+# 1. 每行仅允许写「规则类型,匹配值」（IP 类规则可带 ,no-resolve），严禁在行尾添加策略组名称！
+# 2. 文件不可完全为空，至少保留一行 # 注释。
+# 3. 严禁将浏览器进程（chrome.exe、msedge.exe、com.android.chrome 等）写入本文件！
+# 4. 需走专用机场特殊节点的 X / Twitter 写在 rules/sub2.list，请勿重复写入本文件。
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 一、安卓端包名区（必须外网才能使用的海外 App - 手机与平板共用）
+# ------------------------------------------------------------------------------
+# Google 框架与二次验证核心（保障 Google Prompt 弹窗与 FCM 推送全天候在线）
+PROCESS-NAME,com.google.android.gms
+PROCESS-NAME,com.google.android.gsf
+PROCESS-NAME,com.google.android.gsf.login
+PROCESS-NAME,com.android.vending
+PROCESS-NAME,com.google.android.googlequicksearchbox
+PROCESS-NAME,com.google.android.apps.authenticator2
+PROCESS-NAME,com.google.android.gm
+PROCESS-NAME,com.google.android.apps.maps
+PROCESS-NAME,com.google.android.apps.bard
+PROCESS-NAME,com.google.android.youtube
+PROCESS-NAME,app.revanced.android.youtube
+PROCESS-NAME,com.google.android.inputmethod.latin
+PROCESS-NAME,com.google.android.safetycore
+PROCESS-NAME,com.google.android.contactkeys
+PROCESS-NAME,com.google.ar.core
+
+# 微软验证器、Bing 与 AI 客户端
+PROCESS-NAME,com.azure.authenticator
+PROCESS-NAME,com.microsoft.bing
+PROCESS-NAME,com.openai.chatgpt
+PROCESS-NAME,com.anthropic.claude
+
+# 开发、学术、海外通讯与社区（含 GitHub 2FA 弹窗、NekoX、Zotero）
+PROCESS-NAME,com.github.android
+PROCESS-NAME,org.zotero.android
+PROCESS-NAME,org.telegram.messenger
+PROCESS-NAME,nekox.messenger
+PROCESS-NAME,com.discord
+PROCESS-NAME,com.valvesoftware.android.steam.community
+PROCESS-NAME,com.valvesoftware.android.steam.friendsui
+PROCESS-NAME,com.strava
+
+# 二次元、漫画与电子书海外客户端
+PROCESS-NAME,ceui.pixiv.pshaft
+PROCESS-NAME,com.xjs.ehviewer
+PROCESS-NAME,top.jtmonster.jhentai
+PROCESS-NAME,com.picacg.picacomic
+PROCESS-NAME,com.picacomic.fregata
+PROCESS-NAME,com.copymanga.app
+PROCESS-NAME,com.cimoc.haleydu
+PROCESS-NAME,com.positron_it.zlib
+PROCESS-NAME,com.qisato.hiwara.beta
+
+# ------------------------------------------------------------------------------
+# 二、桌面端进程名区（必须外网的 AI / 通讯 / 海外 VR / 开发工具）
+# ------------------------------------------------------------------------------
+# AI 工具与编程助手（仅放依赖海外服务的客户端；纯本地 Ollama/LM Studio 不写）
+PROCESS-NAME,Antigravity.exe
+PROCESS-NAME,Cursor.exe
+PROCESS-NAME,codex.exe
+PROCESS-NAME,Trae.exe
+PROCESS-NAME,ChatGPT.exe
+PROCESS-NAME,Claude.exe
+PROCESS-NAME,Amazon Quick.exe
+PROCESS-NAME,cc-switch.exe
+PROCESS-NAME,cockpit-tools.exe
+
+# 海外通讯客户端
+PROCESS-NAME,Telegram.exe
+PROCESS-NAME,Discord.exe
+
+# Meta / Oculus VR（局域网串流会先命中顶部 private_ip 直连，此处仅作用于连 Meta 海外官方服务器）
+PROCESS-NAME,OVRServer_x64.exe
+PROCESS-NAME,OVRServiceLauncher.exe
+PROCESS-NAME,Meta VR Developer Hub.exe
+
+# 开发 IDE、Git 与学术工具
+PROCESS-NAME,git.exe
+PROCESS-NAME,git-remote-https.exe
+PROCESS-NAME,ssh.exe
+PROCESS-NAME,studio64.exe
+PROCESS-NAME,Code - Insiders.exe
+PROCESS-NAME,devenv.exe
+PROCESS-NAME,idea64.exe
+PROCESS-NAME,pycharm64.exe
+PROCESS-NAME,datagrip64.exe
+PROCESS-NAME,zotero.exe
+
+# 游戏引擎（Unity / Unreal）
+PROCESS-NAME,Unity Hub.exe
+PROCESS-NAME,Unity.exe
+PROCESS-NAME,Unity.Licensing.Client.exe
+PROCESS-NAME,UnrealEditor.exe
+
+# 3D 与设计软件（Autodesk / Adobe / Chaos）
+PROCESS-NAME,FusionLauncher.exe
+PROCESS-NAME,3dsmax.exe
+PROCESS-NAME,acad.exe
+PROCESS-NAME,Photoshop.exe
+PROCESS-NAME,Adobe Substance 3D Painter.exe
+PROCESS-NAME,ccloud.exe
+
+# 海外游戏平台客户端（注：命中此处后连带平台下载也走订阅一）
+PROCESS-NAME,EpicGamesLauncher.exe
+PROCESS-NAME,XboxPcAppFT.exe
+
+# ------------------------------------------------------------------------------
+# 三、通用域名区（跨端浏览器与 IDE 通用：必须外网才能访问的网站与镜像源）
+# ------------------------------------------------------------------------------
+# AI 服务与模型平台
+DOMAIN-SUFFIX,openai.com
+DOMAIN-SUFFIX,chatgpt.com
+DOMAIN-SUFFIX,oaistatic.com
+DOMAIN-SUFFIX,oaiusercontent.com
+DOMAIN-SUFFIX,anthropic.com
+DOMAIN-SUFFIX,claude.ai
+DOMAIN-SUFFIX,gemini.google.com
+DOMAIN-SUFFIX,aistudio.google.com
+DOMAIN-SUFFIX,generativelanguage.googleapis.com
+DOMAIN-SUFFIX,cursor.sh
+DOMAIN-SUFFIX,cursor.com
+DOMAIN-SUFFIX,huggingface.co
+DOMAIN-SUFFIX,hf.co
+
+# Google 与 YouTube
+DOMAIN-SUFFIX,google.com
+DOMAIN-SUFFIX,googleapis.com
+DOMAIN-SUFFIX,gstatic.com
+DOMAIN-SUFFIX,googleusercontent.com
+DOMAIN-SUFFIX,googlevideo.com
+DOMAIN-SUFFIX,youtube.com
+DOMAIN-SUFFIX,youtu.be
+DOMAIN-SUFFIX,ytimg.com
+DOMAIN-SUFFIX,ggpht.com
+DOMAIN-SUFFIX,gmail.com
+
+# 开发、代码托管、镜像源与学术
+DOMAIN-SUFFIX,github.com
+DOMAIN-SUFFIX,githubusercontent.com
+DOMAIN-SUFFIX,githubassets.com
+DOMAIN-SUFFIX,github.io
+DOMAIN-SUFFIX,stackoverflow.com
+DOMAIN-SUFFIX,npmjs.org
+DOMAIN-SUFFIX,pypi.org
+DOMAIN-SUFFIX,docker.io
+DOMAIN-SUFFIX,docker.com
+DOMAIN-SUFFIX,wikipedia.org
+DOMAIN-SUFFIX,wikimedia.org
+DOMAIN-SUFFIX,arxiv.org
+DOMAIN-SUFFIX,scholar.google.com
+
+# 海外通讯、社区与 Meta（注：X / Twitter 在 sub2.list）
+DOMAIN-SUFFIX,t.me
+DOMAIN-SUFFIX,telegram.org
+DOMAIN-SUFFIX,discord.com
+DOMAIN-SUFFIX,discord.gg
+DOMAIN-SUFFIX,discordapp.com
+DOMAIN-SUFFIX,reddit.com
+DOMAIN-SUFFIX,redd.it
+DOMAIN-SUFFIX,instagram.com
+DOMAIN-SUFFIX,facebook.com
+DOMAIN-SUFFIX,meta.com
+DOMAIN-SUFFIX,oculus.com
+DOMAIN-SUFFIX,pixiv.net
+DOMAIN-SUFFIX,pximg.net
+DOMAIN-SUFFIX,e-hentai.org
+DOMAIN-SUFFIX,exhentai.org
+
+# 微软认证与二次验证（Microsoft Authenticator 推送批准）
+DOMAIN-SUFFIX,microsoftonline.com
+DOMAIN-SUFFIX,msauth.net
+
+# Steam 被墙页面（游戏大包下载域名不写在此处，按需走「可选免流」）
+DOMAIN-SUFFIX,steamcommunity.com
+DOMAIN-SUFFIX,steampowered.com
