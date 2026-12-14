@@ -1,10 +1,11 @@
 # ==============================================================================
-# direct.list - 强制直连的三端规则集（behavior: classical, format: text）
+# direct.list - 强制直连的三端总规则集（behavior: classical, format: text）
 # ==============================================================================
 # 【语法硬性规范】
 # 1. 每行仅允许写「规则类型,匹配值」（IP 类规则可带 ,no-resolve），严禁在行尾添加策略组名称！
 # 2. 文件不可完全为空，即使某分区暂未添加条目也必须保留 # 注释行。
-# 3. 本文件优先级高于 sub1.list、sub2.list、国内流量与兜底模式。
+# 3. 仅收录开代理易异常/风控、或实测原生 IPv6 直连体验更好的应用与站点；
+#    其他网盘（阿里/夸克等）与音乐软件不写在此处，保留走代理免流。
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -13,21 +14,29 @@
 # 校园网登录（东北大学）
 PROCESS-NAME,com.lalala.fangs.neunet
 
-# 组网、远程控制、串流与 NAS（注：Tailscale 与 Moonlight 同步在 com.box.app 黑名单中绕过）
+# 组网、远程控制、串流与 NAS（依赖 UDP/P2P 打洞，开代理易断连或高延迟）
 PROCESS-NAME,com.tailscale.ipn
 PROCESS-NAME,com.limelight
 PROCESS-NAME,com.limelight.qiin
 PROCESS-NAME,com.netease.uuremote
 PROCESS-NAME,youqu.android.todesk
+PROCESS-NAME,com.oray.sunlogin
+PROCESS-NAME,com.carriez.rustdesk
+PROCESS-NAME,com.anydesk.anydeskandroid
 PROCESS-NAME,com.valvesoftware.steamlink
+PROCESS-NAME,com.microsoft.rdc.androidx
 PROCESS-NAME,com.realvnc.viewer.android
 PROCESS-NAME,com.proxmox.app.pve_flutter_frontend
 PROCESS-NAME,com.trim.app
 PROCESS-NAME,net.openvpn.openvpn
 
-# 通讯与网盘（IPv6 友好 & 免流体验差，与桌面端保持一致；B站已移出归入可选免流）
+# 通讯、会议与百度网盘（实测原生 IPv6 友好；其他网盘与音乐均保留走代理免流）
 PROCESS-NAME,com.tencent.mm
 PROCESS-NAME,com.tencent.mobileqq
+PROCESS-NAME,com.tencent.tim
+PROCESS-NAME,com.alibaba.android.rimet
+PROCESS-NAME,com.ss.android.lark
+PROCESS-NAME,com.tencent.wemeet.app
 PROCESS-NAME,com.baidu.netdisk
 PROCESS-NAME,com.baidu.netdisk.samsung
 
@@ -48,20 +57,26 @@ PROCESS-NAME,com.xiaomi.shop
 PROCESS-NAME,com.xiaomi.mirror
 PROCESS-NAME,com.milink.service
 
-# 银行、支付、政务、出行、身份认证与运营商（避免校园网开免流时触发异地风控或异常）
+# 银行、支付、政务、出行、身份认证与运营商（避免开代理触发异地风控或登录失败）
 PROCESS-NAME,com.eg.android.AlipayGphone
+PROCESS-NAME,com.unionpay
 PROCESS-NAME,cmb.pb
 PROCESS-NAME,com.chinamworld.bocmbci
-PROCESS-NAME,com.unionpay
+PROCESS-NAME,com.icbc
+PROCESS-NAME,com.chinamworld.main
+PROCESS-NAME,com.android.bankabc
+PROCESS-NAME,com.bankcomm.Bankcomm
 PROCESS-NAME,com.jd.jrapp
 PROCESS-NAME,cn.hsa.app
 PROCESS-NAME,com.tmri.app.main
 PROCESS-NAME,com.service.android.gov.cn
+PROCESS-NAME,cn.gov.tax.its
 PROCESS-NAME,cn.com.chsi.chsiapp
 PROCESS-NAME,cn.cyberIdentity.certification
 PROCESS-NAME,com.demo.antizha
 PROCESS-NAME,com.MobileTicket
 PROCESS-NAME,com.autonavi.minimap
+PROCESS-NAME,com.baidu.BaiduMap
 PROCESS-NAME,com.umetrip.android.msky.app
 PROCESS-NAME,com.sankuai.meituan
 PROCESS-NAME,com.dianping.v1
@@ -69,6 +84,21 @@ PROCESS-NAME,com.cainiao.wireless
 PROCESS-NAME,com.greenpoint.android.mc10086.activity
 PROCESS-NAME,com.sinovatech.unicom.ui
 PROCESS-NAME,com.ct.client
+
+# 国内购物与技术社区（开代理易触发风控/比价或登录异常）
+PROCESS-NAME,com.taobao.taobao
+PROCESS-NAME,com.tmall.wireless
+PROCESS-NAME,com.jingdong.app.mall
+PROCESS-NAME,com.xunmeng.pinduoduo
+PROCESS-NAME,com.taobao.idlefish
+PROCESS-NAME,com.shizhuang.duapp
+PROCESS-NAME,com.achievo.vipshop
+PROCESS-NAME,com.suning.mobile.ebuy
+PROCESS-NAME,com.wudaokou.hippo
+PROCESS-NAME,cn.samsclub.app
+PROCESS-NAME,com.smzdm.client.android
+PROCESS-NAME,com.alibaba.wireless
+PROCESS-NAME,net.csdn.csdnplus
 
 # 宿舍生活与随身硬件控制（校园洗衣机、骑行变速/码表、蓝牙耳机）
 PROCESS-NAME,com.midea.vm.washer
@@ -82,15 +112,20 @@ PROCESS-NAME,com.hypergryph.arknights
 # ------------------------------------------------------------------------------
 # 二、桌面端进程名区（Windows / macOS Process Names）
 # ------------------------------------------------------------------------------
-# 通讯与网盘（IPv6 友好直连应用）
+# 通讯、会议与百度网盘（实测原生 IPv6 友好直连应用）
 PROCESS-NAME,QQ.exe
 PROCESS-NAME,Weixin.exe
 PROCESS-NAME,WeChat.exe
+PROCESS-NAME,TIM.exe
+PROCESS-NAME,DingTalk.exe
+PROCESS-NAME,Feishu.exe
+PROCESS-NAME,Lark.exe
+PROCESS-NAME,wemeetapp.exe
 PROCESS-NAME,BaiduNetdisk.exe
 PROCESS-NAME,baidunetdiskhost.exe
 PROCESS-NAME,BaiduNetdiskUnite.exe
 
-# 远程控制、组网与串流软件（注：PICO/Meta VR 不写进程，局域网串流自动命中 private_ip 直连，公网服务器走免流）
+# 远程控制、组网与串流软件（PICO/Meta VR 局域网串流自动命中 private_ip 直连，公网走免流）
 PROCESS-NAME,tailscaled.exe
 PROCESS-NAME,tailscale-ipn.exe
 PROCESS-NAME,GameViewer.exe
@@ -102,14 +137,18 @@ PROCESS-NAME,moonlight.exe
 PROCESS-NAME,Sunshine.exe
 PROCESS-NAME,sunshinesvc.exe
 PROCESS-NAME,ToDesk.exe
+PROCESS-NAME,SunloginClient.exe
 PROCESS-NAME,AweSun.exe
 PROCESS-NAME,rustdesk.exe
+PROCESS-NAME,AnyDesk.exe
+PROCESS-NAME,TeamViewer.exe
 PROCESS-NAME,parsecd.exe
 PROCESS-NAME,pservice.exe
 PROCESS-NAME,cloudplayplus_desktop.exe
 PROCESS-NAME,cloudplayplus_desktop_svc.exe
 
 # 游戏加速器直连（避免与代理套娃冲突；游戏平台与二游默认走免流）
+PROCESS-NAME,uu.exe
 PROCESS-NAME,leigod_launcher.exe
 PROCESS-NAME,biubiu.exe
 PROCESS-NAME,GamePP.exe
@@ -124,7 +163,7 @@ PROCESS-NAME,forza_x64_release_final.exe
 PROCESS-NAME,ForzaHorizon6.exe
 
 # ------------------------------------------------------------------------------
-# 三、通用域名区（校内站点、高校 PT、网盘、小米全系与走免流易异常的站点）
+# 三、通用域名区（校内站点、高校 PT、百度网盘、购物、CSDN、小米全系）
 # ------------------------------------------------------------------------------
 DOMAIN-SUFFIX,neu.edu.cn
 DOMAIN-SUFFIX,byr.pt
@@ -132,6 +171,11 @@ DOMAIN-SUFFIX,skyfly2233.cn
 DOMAIN,pan.baidu.com
 DOMAIN-SUFFIX,csdn.net
 DOMAIN-SUFFIX,csdnimg.cn
+DOMAIN-SUFFIX,taobao.com
+DOMAIN-SUFFIX,tmall.com
+DOMAIN-SUFFIX,jd.com
+DOMAIN-SUFFIX,pinduoduo.com
+DOMAIN-SUFFIX,yangkeduo.com
 DOMAIN-SUFFIX,forzamotorsport.net
 DOMAIN-SUFFIX,forzaracingchampionship.com
 
