@@ -119,7 +119,15 @@ rules:
         self.temp.cleanup()
 
     def test_quick_install_selects_only_hysteria2_and_tuic(self):
-        shell = SCRIPT.with_name("sing-box.sh").read_text(encoding="utf-8")
+        bootstrap = SCRIPT.with_name("sing-box.sh").read_text(encoding="utf-8")
+        self.assertLess(len(bootstrap.splitlines()), 200)
+        self.assertNotIn("SB_USER_MANAGER_B64", bootstrap)
+        self.assertNotIn("SB_USER_ADMIN_PAGE_B64", bootstrap)
+        self.assertIn("BOOTSTRAP_FILES=('sing-box-core.sh' 'sb-user.py' 'admin-page.html')", bootstrap)
+        self.assertIn("export SB_ASSET_DIR=", bootstrap)
+        self.assertIn('bash "${BOOTSTRAP_DIR}/sing-box-core.sh" "$@"', bootstrap)
+
+        shell = SCRIPT.with_name("sing-box-core.sh").read_text(encoding="utf-8")
         match = re.search(r"(?ms)^quick_install_hy2_tuic\(\) \{.*?^\}", shell)
         self.assertIsNotNone(match)
         body = match.group(0)
@@ -163,21 +171,10 @@ rules:
         self.assertIn('id="live-speed"', admin_page)
         self.assertIn("formatBytes(user.used_bytes)", admin_page)
         self.assertIn(", 1000);", admin_page)
-        embedded_manager = re.search(
-            r"<< 'SB_USER_MANAGER_B64'\n(.*?)\nSB_USER_MANAGER_B64", shell, re.S
-        )
-        self.assertIsNotNone(embedded_manager)
-        self.assertEqual(
-            base64.b64decode(embedded_manager.group(1)).decode("utf-8"),
-            SCRIPT.read_text(encoding="utf-8"),
-        )
-        embedded_page = re.search(
-            r"<< 'SB_USER_ADMIN_PAGE_B64'\n(.*?)\nSB_USER_ADMIN_PAGE_B64", shell, re.S
-        )
-        self.assertIsNotNone(embedded_page)
-        self.assertEqual(
-            base64.b64decode(embedded_page.group(1)).decode("utf-8"), admin_page
-        )
+        self.assertNotIn("SB_USER_MANAGER_B64", shell)
+        self.assertNotIn("SB_USER_ADMIN_PAGE_B64", shell)
+        self.assertIn('install_repo_asset "sb-user.py" "${WORK_DIR}/sb-user.py"', shell)
+        self.assertIn('install_repo_asset "admin-page.html" "${WORK_DIR}/admin-page.html"', shell)
 
         export_start = shell.index("\nexport_list() {")
         export_end = shell.index("\n# 创建快捷方式", export_start)
@@ -218,7 +215,7 @@ rules:
             ],
         )
 
-        shell = SCRIPT.with_name("sing-box.sh").read_text(encoding="utf-8")
+        shell = SCRIPT.with_name("sing-box-core.sh").read_text(encoding="utf-8")
         self.assertIn(
             "proxies: ['♻️ 自动选择', '🚀 节点选择']",
             shell,
@@ -555,11 +552,18 @@ rules:
             )
             return urllib.request.urlopen(req, timeout=5)
 
+        def extract_cookie(response):
+            raw = response.headers.get("Set-Cookie", "")
+            return raw.split(";", 1)[0]
+
         admin_base = f"/user/{admin_token}"
+        write_headers = {"X-SB-Admin": "1"}
         try:
             with request(f"{admin_base}/page") as response:
                 self.assertEqual(response.status, 200)
-                self.assertIn("流量管理控制台", response.read().decode("utf-8"))
+                page_html = response.read().decode("utf-8")
+                self.assertIn("流量管理控制台", page_html)
+                self.assertIn("auth-form", page_html)
                 self.assertEqual(response.headers["Cache-Control"], "no-store, max-age=0")
 
             with self.assertRaises(urllib.error.HTTPError) as ordinary_page:
@@ -567,9 +571,89 @@ rules:
             self.assertEqual(ordinary_page.exception.code, 403)
             ordinary_page.exception.close()
 
-            with request(f"{admin_base}/api/users") as response:
+            # First open (fresh install or upgraded DB without web password):
+            # auth status must require initial setup and block management APIs.
+            with request(f"{admin_base}/api/auth/status") as response:
+                auth_status = json.load(response)
+            self.assertEqual(
+                auth_status,
+                {"configured": False, "authenticated": False, "suggested_username": "admin"},
+            )
+
+            with self.assertRaises(urllib.error.HTTPError) as unauth_users:
+                request(f"{admin_base}/api/users")
+            self.assertEqual(unauth_users.exception.code, 401)
+            unauth_users.exception.close()
+
+            # Subscriptions must remain accessible without web login.
+            with request(f"{admin_base}/clash-campus-free") as response:
+                self.assertEqual(
+                    response.headers["Subscription-Userinfo"],
+                    f"upload=0; download=0; total={4 * sb_user.TIB}",
+                )
+            with request(f"/user/{alice_token}/clash-campus-free") as response:
+                self.assertEqual(
+                    response.headers["Subscription-Userinfo"],
+                    f"upload=0; download=0; total={10 * sb_user.GIB}",
+                )
+
+            # Reject mismatched or too-short setup password.
+            with self.assertRaises(urllib.error.HTTPError) as bad_setup:
+                request(
+                    f"{admin_base}/api/auth/setup",
+                    "POST",
+                    {"username": "boss", "password": "secret123", "confirm_password": "other"},
+                    write_headers,
+                )
+            self.assertEqual(bad_setup.exception.code, 400)
+            bad_setup.exception.close()
+
+            with self.assertRaises(urllib.error.HTTPError) as short_setup:
+                request(
+                    f"{admin_base}/api/auth/setup",
+                    "POST",
+                    {"username": "boss", "password": "123", "confirm_password": "123"},
+                    write_headers,
+                )
+            self.assertEqual(short_setup.exception.code, 400)
+            short_setup.exception.close()
+
+            # Complete first-time setup and capture session cookie.
+            with request(
+                f"{admin_base}/api/auth/setup",
+                "POST",
+                {"username": "boss", "password": "secret123", "confirm_password": "secret123"},
+                write_headers,
+            ) as response:
+                self.assertEqual(response.status, 201)
+                cookie = extract_cookie(response)
+                self.assertTrue(cookie.startswith(f"{sb_user.ADMIN_SESSION_COOKIE}="))
+                self.assertEqual(json.load(response), {"ok": True, "username": "boss"})
+
+            # Second setup attempt must be rejected with 409.
+            with self.assertRaises(urllib.error.HTTPError) as repeat_setup:
+                request(
+                    f"{admin_base}/api/auth/setup",
+                    "POST",
+                    {"username": "hacker", "password": "secret123", "confirm_password": "secret123"},
+                    write_headers,
+                )
+            self.assertEqual(repeat_setup.exception.code, 409)
+            repeat_setup.exception.close()
+
+            auth_headers = {"Cookie": cookie}
+            auth_write_headers = {"X-SB-Admin": "1", "Cookie": cookie}
+
+            with request(f"{admin_base}/api/auth/status", headers=auth_headers) as response:
+                self.assertEqual(
+                    json.load(response),
+                    {"configured": True, "authenticated": True, "username": "boss"},
+                )
+
+            with request(f"{admin_base}/api/users", headers=auth_headers) as response:
                 data = json.load(response)
             self.assertEqual(data["admin"], "admin")
+            self.assertEqual(data["web_admin"], "boss")
             self.assertEqual(data["totals"]["user_count"], 2)
             self.assertIsNone(data["totals"]["speed_bps"])
             self.assertIsNone(data["users"][0]["speed_bps"])
@@ -584,35 +668,24 @@ rules:
             self.assertFalse(alice_payload["uses_server_quota"])
             self.assertEqual(alice_payload["display_total_bytes"], 10 * sb_user.GIB)
 
-            with request(f"{admin_base}/clash-campus-free") as response:
-                self.assertEqual(
-                    response.headers["Subscription-Userinfo"],
-                    f"upload=0; download=0; total={4 * sb_user.TIB}",
-                )
-            with request(f"/user/{alice_token}/clash-campus-free") as response:
-                self.assertEqual(
-                    response.headers["Subscription-Userinfo"],
-                    f"upload=0; download=0; total={10 * sb_user.GIB}",
-                )
-
             with self.assertRaises(urllib.error.HTTPError) as missing_confirmation:
                 request(
                     f"{admin_base}/api/users",
                     "POST",
                     {"username": "bob", "quota_gb": 25},
+                    auth_headers,
                 )
             self.assertEqual(missing_confirmation.exception.code, 403)
             missing_confirmation.exception.close()
 
-            write_headers = {"X-SB-Admin": "1"}
             with request(
                 f"{admin_base}/api/server-quota",
                 "PATCH",
                 {"quota_tb": 5},
-                write_headers,
+                auth_write_headers,
             ) as response:
                 self.assertEqual(response.status, 200)
-            with request(f"{admin_base}/api/users") as response:
+            with request(f"{admin_base}/api/users", headers=auth_headers) as response:
                 quota_data = json.load(response)
             self.assertEqual(quota_data["server_monthly_quota_bytes"], 5 * sb_user.TIB)
 
@@ -620,7 +693,7 @@ rules:
                 f"{admin_base}/api/users",
                 "POST",
                 {"username": "bob", "quota_gb": 25},
-                write_headers,
+                auth_write_headers,
             ) as response:
                 self.assertEqual(response.status, 201)
 
@@ -628,14 +701,14 @@ rules:
                 f"{admin_base}/api/users/bob/quota",
                 "PATCH",
                 {"quota_gb": 12.5},
-                write_headers,
+                auth_write_headers,
             ) as response:
                 self.assertEqual(response.status, 200)
             with request(
                 f"{admin_base}/api/users/bob/status",
                 "PATCH",
                 {"enabled": False},
-                write_headers,
+                auth_write_headers,
             ) as response:
                 self.assertEqual(response.status, 200)
 
@@ -654,7 +727,7 @@ rules:
                 f"{admin_base}/api/users",
                 "POST",
                 {"username": "shared", "quota_gb": 0},
-                write_headers,
+                auth_write_headers,
             ) as response:
                 self.assertEqual(response.status, 201)
             with contextlib.closing(sb_user.connect()) as conn:
@@ -666,16 +739,77 @@ rules:
                 )
 
             with self.assertRaises(urllib.error.HTTPError) as delete_admin:
-                request(f"{admin_base}/api/users/admin", "DELETE", None, write_headers)
+                request(f"{admin_base}/api/users/admin", "DELETE", None, auth_write_headers)
             self.assertEqual(delete_admin.exception.code, 403)
             delete_admin.exception.close()
 
-            with request(f"{admin_base}/api/users/bob", "DELETE", None, write_headers) as response:
+            with request(f"{admin_base}/api/users/bob", "DELETE", None, auth_write_headers) as response:
                 self.assertEqual(response.status, 200)
-            with request(f"{admin_base}/api/users/shared", "DELETE", None, write_headers) as response:
+            with request(f"{admin_base}/api/users/shared", "DELETE", None, auth_write_headers) as response:
                 self.assertEqual(response.status, 200)
             with contextlib.closing(sb_user.connect()) as conn:
                 self.assertIsNone(conn.execute("SELECT 1 FROM users WHERE username='bob'").fetchone())
+
+            # Test logout invalidates session, login rejects wrong password and accepts right password.
+            with request(f"{admin_base}/api/auth/logout", "POST", None, auth_write_headers) as response:
+                self.assertEqual(response.status, 200)
+            with self.assertRaises(urllib.error.HTTPError) as after_logout:
+                request(f"{admin_base}/api/users", headers=auth_headers)
+            self.assertEqual(after_logout.exception.code, 401)
+            after_logout.exception.close()
+
+            with self.assertRaises(urllib.error.HTTPError) as wrong_login:
+                request(
+                    f"{admin_base}/api/auth/login",
+                    "POST",
+                    {"username": "boss", "password": "wrong-password"},
+                    write_headers,
+                )
+            self.assertEqual(wrong_login.exception.code, 401)
+            wrong_login.exception.close()
+
+            with request(
+                f"{admin_base}/api/auth/login",
+                "POST",
+                {"username": "boss", "password": "secret123"},
+                write_headers,
+            ) as response:
+                self.assertEqual(response.status, 200)
+                cookie2 = extract_cookie(response)
+                self.assertNotEqual(cookie2, cookie)
+
+            # Test password rotation invalidates previous session and issues new cookie.
+            with request(
+                f"{admin_base}/api/auth/password",
+                "POST",
+                {
+                    "current_password": "secret123",
+                    "username": "admin2",
+                    "new_password": "newpassword456",
+                    "confirm_password": "newpassword456",
+                },
+                {"X-SB-Admin": "1", "Cookie": cookie2},
+            ) as response:
+                self.assertEqual(response.status, 200)
+                cookie3 = extract_cookie(response)
+                self.assertEqual(json.load(response), {"ok": True, "username": "admin2"})
+
+            with self.assertRaises(urllib.error.HTTPError) as stale_session:
+                request(f"{admin_base}/api/users", headers={"Cookie": cookie2})
+            self.assertEqual(stale_session.exception.code, 401)
+            stale_session.exception.close()
+
+            with request(f"{admin_base}/api/users", headers={"Cookie": cookie3}) as response:
+                self.assertEqual(json.load(response)["web_admin"], "admin2")
+
+            # CLI reset-web-password clears stored password so next open requires setup again.
+            with contextlib.closing(sb_user.connect()) as conn:
+                sb_user.cmd_reset_web_password(conn, argparse.Namespace())
+            with request(f"{admin_base}/api/auth/status", headers={"Cookie": cookie3}) as response:
+                self.assertEqual(
+                    json.load(response),
+                    {"configured": False, "authenticated": False, "suggested_username": "admin"},
+                )
         finally:
             server.shutdown()
             server.server_close()

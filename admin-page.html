@@ -91,6 +91,15 @@
     .toast { position: fixed; right: 22px; bottom: 20px; max-width: min(420px,calc(100% - 44px)); padding: 11px 14px; border-radius: 10px; color: var(--surface); background: var(--text); box-shadow: var(--shadow); opacity: 0; transform: translateY(8px); pointer-events: none; transition: .2s; font-size: 13px; }
     .toast.show { opacity: 1; transform: translateY(0); }
     .toast.error { color: #fff; background: var(--danger); }
+    .auth-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+    .auth-gate[hidden], .shell[hidden] { display: none; }
+    .auth-card { width: min(420px, 100%); padding: 28px 24px 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+    .auth-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .auth-copy { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .auth-error { display: none; padding: 10px 12px; margin-bottom: 14px; border: 1px solid color-mix(in srgb,var(--danger) 40%,transparent); border-radius: 9px; color: var(--danger); background: color-mix(in srgb,var(--danger) 8%,var(--surface)); font-size: 13px; }
+    .auth-submit { width: 100%; min-height: 42px; margin-top: 6px; font-weight: 600; }
+    .auth-foot { margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+    .auth-foot code { padding: 1px 5px; border-radius: 5px; background: var(--surface-2); font-size: 11px; }
     @media (max-width:850px) { .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
     @media (max-width:560px) {
       .shell { width: min(100% - 24px,1180px); padding-top: 18px; }
@@ -104,10 +113,39 @@
   </style>
 </head>
 <body>
-  <main class="shell">
+  <section class="auth-gate" id="auth-gate">
+    <form class="auth-card" id="auth-form">
+      <div class="auth-head">
+        <div class="logo" aria-hidden="true">◇</div>
+        <div>
+          <h1 id="auth-title">管理员验证</h1>
+          <p class="subtitle" id="auth-subtitle">正在检查登录状态…</p>
+        </div>
+      </div>
+      <p class="auth-copy" id="auth-copy">请稍候，正在连接管理服务。</p>
+      <div class="auth-error" id="auth-error" role="alert"></div>
+      <div class="field">
+        <label for="auth-username">管理员账号</label>
+        <input id="auth-username" maxlength="32" pattern="[A-Za-z0-9_-]{1,32}" autocomplete="username" placeholder="例如 admin" required>
+        <div class="help" id="auth-username-help">只能包含字母、数字、下划线和连字符</div>
+      </div>
+      <div class="field">
+        <label for="auth-password">管理员密码</label>
+        <input id="auth-password" type="password" minlength="6" maxlength="128" autocomplete="current-password" placeholder="请输入至少 6 位密码" required>
+      </div>
+      <div class="field" id="auth-confirm-field" hidden>
+        <label for="auth-confirm">确认密码</label>
+        <input id="auth-confirm" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="请再次输入密码">
+      </div>
+      <button class="button primary auth-submit" id="auth-submit" type="submit">登录</button>
+      <p class="auth-foot" id="auth-foot" hidden>忘记密码可在服务器终端执行 <code>sb-user reset-web-password</code> 重置</p>
+    </form>
+  </section>
+
+  <main class="shell" id="app-shell" hidden>
     <header class="topbar">
       <div class="brand"><div class="logo" aria-hidden="true">◇</div><div><h1>流量管理控制台</h1><p class="subtitle"><span id="page-path">管理员专属页面</span> · <span id="updated">正在连接</span></p></div></div>
-      <div class="top-actions"><div class="auth" id="admin-name">管理员验证中</div><button class="button small" id="server-quota-button" type="button">设置月流量</button></div>
+      <div class="top-actions"><div class="auth" id="admin-name">管理员验证中</div><button class="button small" id="server-quota-button" type="button">设置月流量</button><button class="button small" id="change-password-button" type="button">修改密码</button><button class="button small danger" id="logout-button" type="button">退出登录</button></div>
     </header>
 
     <div class="error-panel" id="error-panel" role="alert"></div>
@@ -156,6 +194,17 @@
       <div class="dialog-actions"><button class="button" data-close="server-quota-dialog" type="button">取消</button><button class="button primary" type="submit">保存设置</button></div>
     </form>
   </dialog>
+  <dialog id="password-dialog">
+    <form class="dialog-body" id="password-form">
+      <h2 class="dialog-title">修改管理员账号与密码</h2>
+      <p class="dialog-copy">修改成功后会自动使其他设备的旧登录会话失效。</p>
+      <div class="field"><label for="pw-current">当前密码</label><input id="pw-current" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="pw-username">管理员账号</label><input id="pw-username" maxlength="32" pattern="[A-Za-z0-9_-]{1,32}" autocomplete="username" required></div>
+      <div class="field"><label for="pw-new">新密码</label><input id="pw-new" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="至少 6 位字符" required></div>
+      <div class="field"><label for="pw-confirm">确认新密码</label><input id="pw-confirm" type="password" minlength="6" maxlength="128" autocomplete="new-password" required></div>
+      <div class="dialog-actions"><button class="button" data-close="password-dialog" type="button">取消</button><button class="button primary" type="submit">保存密码</button></div>
+    </form>
+  </dialog>
   <div class="toast" id="toast" aria-live="polite"></div>
 
   <script>
@@ -163,11 +212,15 @@
       'use strict';
       const $ = selector => document.querySelector(selector);
       const usersBody = $('#users');
+      const authGate = $('#auth-gate');
+      const appShell = $('#app-shell');
+      const authForm = $('#auth-form');
       const editDialog = $('#edit-dialog');
       const deleteDialog = $('#delete-dialog');
       const serverQuotaDialog = $('#server-quota-dialog');
+      const passwordDialog = $('#password-dialog');
       const editForm = $('#edit-form');
-      const state = { users: [], editing: null, deleting: null, busy: false, signature: '', loading: false };
+      const state = { users: [], editing: null, deleting: null, busy: false, signature: '', loading: false, authenticated: false, authMode: 'login', webAdmin: '' };
       let toastTimer;
 
       const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -188,12 +241,44 @@
         clearTimeout(toastTimer); toastTimer = setTimeout(() => element.className = 'toast', 2600);
       }
       function setError(message = '') { const panel = $('#error-panel'); panel.textContent = message; panel.style.display = message ? 'block' : 'none'; }
+      function setAuthError(message = '') { const panel = $('#auth-error'); panel.textContent = message; panel.style.display = message ? 'block' : 'none'; }
+      function showAuthGate(mode, suggestedUsername = '') {
+        state.authenticated = false;
+        state.authMode = mode;
+        appShell.hidden = true;
+        authGate.hidden = false;
+        setAuthError();
+        const isSetup = mode === 'setup';
+        $('#auth-title').textContent = isSetup ? '首次设置管理员密码' : '管理员登录';
+        $('#auth-subtitle').textContent = isSetup ? '初始化管理网页安全凭证' : '流量管理控制台';
+        $('#auth-copy').textContent = isSetup
+          ? '首次打开（包括从旧版本升级后首次打开）需要先设置管理员账号和密码，设置完成后才能进入控制台。'
+          : '请输入管理员账号和密码以访问流量管理控制台。';
+        $('#auth-confirm-field').hidden = !isSetup;
+        $('#auth-confirm').required = isSetup;
+        $('#auth-username-help').hidden = !isSetup;
+        $('#auth-foot').hidden = isSetup;
+        $('#auth-password').autocomplete = isSetup ? 'new-password' : 'current-password';
+        $('#auth-submit').textContent = isSetup ? '设置密码并进入' : '登录';
+        $('#auth-password').value = '';
+        $('#auth-confirm').value = '';
+        if (isSetup && suggestedUsername && !$('#auth-username').value) {
+          $('#auth-username').value = suggestedUsername;
+        }
+        (isSetup && $('#auth-username').value ? $('#auth-password') : $('#auth-username')).focus();
+      }
+      function showDashboard(webAdmin = '') {
+        state.authenticated = true;
+        if (webAdmin) state.webAdmin = webAdmin;
+        authGate.hidden = true;
+        appShell.hidden = false;
+      }
       async function request(path, options = {}) {
         const headers = { Accept: 'application/json', ...(options.headers || {}) };
         if (options.method && options.method !== 'GET') { headers['Content-Type'] = 'application/json'; headers['X-SB-Admin'] = '1'; }
         const response = await fetch(`api${path}`, { cache: 'no-store', credentials: 'same-origin', ...options, headers });
         let data = {}; try { data = await response.json(); } catch (_) {}
-        if (!response.ok) throw new Error(data.error || `请求失败（${response.status}）`);
+        if (!response.ok) { const err = new Error(data.error || `请求失败（${response.status}）`); err.status = response.status; throw err; }
         return data;
       }
       function quotaParts(user) {
@@ -220,7 +305,8 @@
       function render(data) {
         state.users = data.users || [];
         state.serverQuotaTb = data.server_monthly_quota_tb;
-        $('#admin-name').textContent = `管理员 ${data.admin}`;
+        if (data.web_admin) state.webAdmin = data.web_admin;
+        $('#admin-name').textContent = `管理员 ${data.web_admin || data.admin}`;
         $('#live-speed').textContent = formatSpeed(data.totals.speed_bps);
         $('#user-count').textContent = data.totals.user_count;
         $('#server-quota').textContent = formatBytes(data.server_monthly_quota_bytes);
@@ -258,16 +344,40 @@
         });
       }
       async function load(showError = true) {
-        if (state.loading) return;
+        if (!state.authenticated || state.loading) return;
         state.loading = true;
         try { const data = await request('/users'); setError(); render(data); }
-        catch (error) { if (showError) setError(error.message); }
+        catch (error) {
+          if (error.status === 401) { await checkAuth(); return; }
+          if (showError) setError(error.message);
+        }
         finally { state.loading = false; }
+      }
+      async function checkAuth() {
+        try {
+          const status = await request('/auth/status');
+          if (!status.configured) {
+            showAuthGate('setup', status.suggested_username || 'admin');
+            return;
+          }
+          if (!status.authenticated) {
+            showAuthGate('login');
+            return;
+          }
+          showDashboard(status.username || '');
+          await load();
+        } catch (error) {
+          showAuthGate('login');
+          setAuthError(error.message);
+        }
       }
       async function mutate(path, method, body, success) {
         if (state.busy) return; state.busy = true;
         try { await request(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }); toast(success); await load(); return true; }
-        catch (error) { toast(error.message, true); return false; }
+        catch (error) {
+          if (error.status === 401) { toast('登录状态已失效，请重新登录', true); await checkAuth(); return false; }
+          toast(error.message, true); return false;
+        }
         finally { state.busy = false; }
       }
       function openCreate() {
@@ -284,6 +394,74 @@
       }
       $('#add-user').addEventListener('click', openCreate);
       $('#server-quota-button').addEventListener('click', () => { $('#server-quota-input').value = state.serverQuotaTb || 4; serverQuotaDialog.showModal(); $('#server-quota-input').focus(); });
+      $('#change-password-button').addEventListener('click', () => {
+        $('#pw-current').value = '';
+        $('#pw-username').value = state.webAdmin || 'admin';
+        $('#pw-new').value = '';
+        $('#pw-confirm').value = '';
+        passwordDialog.showModal();
+        $('#pw-current').focus();
+      });
+      $('#logout-button').addEventListener('click', async () => {
+        try { await request('/auth/logout', { method: 'POST' }); } catch (_) {}
+        toast('已退出登录');
+        await checkAuth();
+      });
+      authForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        setAuthError();
+        const username = $('#auth-username').value.trim();
+        const password = $('#auth-password').value;
+        const confirmPassword = $('#auth-confirm').value;
+        if (state.authMode === 'setup' && password !== confirmPassword) {
+          setAuthError('两次输入的密码不一致。');
+          return;
+        }
+        const submitBtn = $('#auth-submit');
+        submitBtn.disabled = true;
+        try {
+          if (state.authMode === 'setup') {
+            const res = await request('/auth/setup', { method: 'POST', body: JSON.stringify({ username, password, confirm_password: confirmPassword }) });
+            showDashboard(res.username || username);
+            toast('管理员密码已设置');
+            await load();
+          } else {
+            const res = await request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+            showDashboard(res.username || username);
+            toast('登录成功');
+            await load();
+          }
+        } catch (error) {
+          setAuthError(error.message);
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+      $('#password-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const currentPassword = $('#pw-current').value;
+        const username = $('#pw-username').value.trim();
+        const newPassword = $('#pw-new').value;
+        const confirmPassword = $('#pw-confirm').value;
+        if (newPassword !== confirmPassword) { toast('两次输入的新密码不一致', true); return; }
+        if (state.busy) return;
+        state.busy = true;
+        try {
+          const res = await request('/auth/password', {
+            method: 'POST',
+            body: JSON.stringify({ current_password: currentPassword, username, new_password: newPassword, confirm_password: confirmPassword }),
+          });
+          if (res.username) state.webAdmin = res.username;
+          passwordDialog.close();
+          toast('管理员账号与密码已更新');
+          await load();
+        } catch (error) {
+          if (error.status === 401 && error.message.includes('登录')) { passwordDialog.close(); await checkAuth(); }
+          toast(error.message, true);
+        } finally {
+          state.busy = false;
+        }
+      });
       document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $(`#${button.dataset.close}`).close()));
       editForm.addEventListener('submit', async event => {
         event.preventDefault(); const quota = $('#quota').value;
@@ -303,7 +481,7 @@
         if (button.dataset.action === 'delete') { state.deleting = user.username; $('#delete-copy').textContent = `删除 ${user.username} 后，其订阅地址和双协议凭据将立即失效，此操作不可撤销。`; deleteDialog.showModal(); }
       });
       $('#delete-confirm').addEventListener('click', async () => { if (await mutate(`/users/${encodeURIComponent(state.deleting)}`, 'DELETE', undefined, `用户 ${state.deleting} 已删除`)) deleteDialog.close(); });
-      load(); setInterval(() => { if (!state.busy && !editDialog.open && !deleteDialog.open && !serverQuotaDialog.open) load(false); }, 1000);
+      checkAuth(); setInterval(() => { if (state.authenticated && !state.busy && !editDialog.open && !deleteDialog.open && !serverQuotaDialog.open && !passwordDialog.open) load(false); }, 1000);
     })();
   </script>
 </body>

@@ -13,6 +13,9 @@ import copy
 import contextlib
 import datetime as dt
 import decimal
+import hashlib
+import hmac
+import http.cookies
 import http.server
 import io
 import json
@@ -50,6 +53,13 @@ TIB = 1024 ** 4
 DEFAULT_SERVER_MONTHLY_QUOTA = 4 * TIB
 SERVER_QUOTA_META_KEY = "server_monthly_quota_bytes"
 TRAFFIC_MONTH_META_KEY = "traffic_cycle_month"
+ADMIN_WEB_USER_META_KEY = "admin_web_username"
+ADMIN_WEB_PASS_META_KEY = "admin_web_password_hash"
+ADMIN_SESSION_COOKIE = "sb_admin_session"
+ADMIN_SESSION_TTL_SECONDS = 7 * 24 * 3600
+ADMIN_PASSWORD_MIN_LEN = 6
+ADMIN_PASSWORD_MAX_LEN = 128
+PBKDF2_ITERATIONS = 200_000
 PORT_MIN = 30000
 PORT_MAX = 39999
 TUIC_PORT_MIN = 40000
@@ -126,6 +136,13 @@ def connect() -> sqlite3.Connection:
         CREATE TABLE IF NOT EXISTS meta (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS web_sessions (
+            session_id TEXT PRIMARY KEY,
+            admin_token TEXT NOT NULL,
+            username TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL
         );
         """
     )
@@ -1146,6 +1163,122 @@ def web_users_payload(conn: sqlite3.Connection, admin: sqlite3.Row) -> dict[str,
     }
 
 
+def hash_web_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS)
+    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
+def verify_web_password(password: str, stored: str) -> bool:
+    parts = stored.split("$")
+    if len(parts) != 4 or parts[0] != "pbkdf2_sha256":
+        return False
+    try:
+        iterations = int(parts[1])
+        salt = bytes.fromhex(parts[2])
+        expected = bytes.fromhex(parts[3])
+    except ValueError:
+        return False
+    if iterations < 10_000:
+        return False
+    actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return hmac.compare_digest(actual, expected)
+
+
+def validate_web_credentials(username: object, password: object) -> tuple[str, str]:
+    if not isinstance(username, str) or not USERNAME_RE.fullmatch(username.strip()):
+        raise WebRequestError(400, "管理员账号只能包含字母、数字、下划线和连字符，长度 1-32。")
+    if not isinstance(password, str) or not (ADMIN_PASSWORD_MIN_LEN <= len(password) <= ADMIN_PASSWORD_MAX_LEN):
+        raise WebRequestError(
+            400,
+            f"管理员密码长度需在 {ADMIN_PASSWORD_MIN_LEN}-{ADMIN_PASSWORD_MAX_LEN} 个字符之间。",
+        )
+    return username.strip(), password
+
+
+def get_web_admin_credentials(conn: sqlite3.Connection) -> tuple[str, str] | None:
+    user_row = conn.execute(
+        "SELECT value FROM meta WHERE key=?", (ADMIN_WEB_USER_META_KEY,)
+    ).fetchone()
+    pass_row = conn.execute(
+        "SELECT value FROM meta WHERE key=?", (ADMIN_WEB_PASS_META_KEY,)
+    ).fetchone()
+    if user_row is None or pass_row is None or not user_row["value"] or not pass_row["value"]:
+        return None
+    return str(user_row["value"]), str(pass_row["value"])
+
+
+def set_web_admin_credentials(conn: sqlite3.Connection, username: str, password: str) -> None:
+    password_hash = hash_web_password(password)
+    conn.execute(
+        "INSERT INTO meta(key,value) VALUES (?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (ADMIN_WEB_USER_META_KEY, username),
+    )
+    conn.execute(
+        "INSERT INTO meta(key,value) VALUES (?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (ADMIN_WEB_PASS_META_KEY, password_hash),
+    )
+    conn.commit()
+
+
+def clear_web_admin_credentials(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "DELETE FROM meta WHERE key IN (?,?)",
+        (ADMIN_WEB_USER_META_KEY, ADMIN_WEB_PASS_META_KEY),
+    )
+    conn.execute("DELETE FROM web_sessions")
+    conn.commit()
+
+
+def create_web_session(conn: sqlite3.Connection, admin_token: str, username: str) -> str:
+    now = int(time.time())
+    conn.execute("DELETE FROM web_sessions WHERE expires_at <= ?", (now,))
+    session_id = secrets.token_hex(32)
+    conn.execute(
+        "INSERT INTO web_sessions(session_id, admin_token, username, created_at, expires_at) "
+        "VALUES (?,?,?,?,?)",
+        (session_id, admin_token, username, now, now + ADMIN_SESSION_TTL_SECONDS),
+    )
+    conn.commit()
+    return session_id
+
+
+def verify_web_session(
+    conn: sqlite3.Connection, session_id: str, admin_token: str
+) -> sqlite3.Row | None:
+    if not session_id or not TOKEN_RE.fullmatch(session_id):
+        return None
+    now = int(time.time())
+    row = conn.execute(
+        "SELECT * FROM web_sessions WHERE session_id=? AND admin_token=? AND expires_at > ?",
+        (session_id, admin_token, now),
+    ).fetchone()
+    if row is None:
+        return None
+    creds = get_web_admin_credentials(conn)
+    if creds is None or not hmac.compare_digest(str(row["username"]), creds[0]):
+        return None
+    return row
+
+
+def delete_web_session(conn: sqlite3.Connection, session_id: str) -> None:
+    if session_id:
+        conn.execute("DELETE FROM web_sessions WHERE session_id=?", (session_id,))
+        conn.commit()
+
+
+def delete_all_web_sessions(conn: sqlite3.Connection) -> None:
+    conn.execute("DELETE FROM web_sessions")
+    conn.commit()
+
+
+def cmd_reset_web_password(conn: sqlite3.Connection, _args: argparse.Namespace) -> None:
+    clear_web_admin_credentials(conn)
+    print("已清除管理网页账号和密码，下次打开管理网页时将要求重新设置。")
+
+
 class SbUserWebServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -1192,12 +1325,52 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _send_json(self, status: int, payload: dict[str, object]) -> None:
+    def _send_json(
+        self,
+        status: int,
+        payload: dict[str, object],
+        headers: dict[str, str] | None = None,
+    ) -> None:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        self._send_bytes(status, body, "application/json; charset=utf-8")
+        self._send_bytes(status, body, "application/json; charset=utf-8", headers)
 
     def _error(self, status: int, message: str) -> None:
         self._send_json(status, {"error": message})
+
+    def _session_cookie_value(self) -> str:
+        raw_cookie = self.headers.get("Cookie", "")
+        if not raw_cookie:
+            return ""
+        jar: http.cookies.SimpleCookie = http.cookies.SimpleCookie()
+        try:
+            jar.load(raw_cookie)
+        except http.cookies.CookieError:
+            return ""
+        morsel = jar.get(ADMIN_SESSION_COOKIE)
+        if morsel is None:
+            return ""
+        return morsel.value.strip()
+
+    def _session_cookie_header(self, token: str, session_id: str, max_age: int) -> str:
+        parts = [
+            f"{ADMIN_SESSION_COOKIE}={session_id}",
+            f"Path=/user/{token}/",
+            f"Max-Age={max_age}",
+            "HttpOnly",
+            "SameSite=Strict",
+        ]
+        if self.headers.get("X-Forwarded-Proto", "").lower() == "https":
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def _require_web_session(self, conn: sqlite3.Connection, token: str) -> str:
+        creds = get_web_admin_credentials(conn)
+        if creds is None:
+            raise WebRequestError(401, "尚未设置管理员账号和密码，请先完成首次设置。")
+        session = verify_web_session(conn, self._session_cookie_value(), token)
+        if session is None:
+            raise WebRequestError(401, "请先登录管理员账号。")
+        return str(session["username"])
 
     def _route(self) -> tuple[str, str]:
         path = urllib.parse.urlsplit(self.path).path
@@ -1294,9 +1467,113 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
                 self._send_bytes(200, ADMIN_PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
             return
 
+        if resource == "api/auth/status" and self.command == "GET":
+            with self._admin_connection(token) as (conn, admin):
+                creds = get_web_admin_credentials(conn)
+                if creds is None:
+                    self._send_json(
+                        200,
+                        {
+                            "configured": False,
+                            "authenticated": False,
+                            "suggested_username": admin["username"],
+                        },
+                    )
+                    return
+                session = verify_web_session(conn, self._session_cookie_value(), token)
+                payload: dict[str, object] = {
+                    "configured": True,
+                    "authenticated": session is not None,
+                }
+                if session is not None:
+                    payload["username"] = creds[0]
+                self._send_json(200, payload)
+            return
+
+        if resource == "api/auth/setup" and self.command == "POST":
+            data = self._json_body()
+            username, password = validate_web_credentials(data.get("username"), data.get("password"))
+            confirm_password = data.get("confirm_password")
+            if not isinstance(confirm_password, str) or not hmac.compare_digest(password, confirm_password):
+                raise WebRequestError(400, "两次输入的密码不一致。")
+            with self._admin_connection(token) as (conn, _admin):
+                if get_web_admin_credentials(conn) is not None:
+                    raise WebRequestError(409, "管理员密码已设置，请直接登录。")
+                set_web_admin_credentials(conn, username, password)
+                session_id = create_web_session(conn, token, username)
+            self._send_json(
+                201,
+                {"ok": True, "username": username},
+                {"Set-Cookie": self._session_cookie_header(token, session_id, ADMIN_SESSION_TTL_SECONDS)},
+            )
+            return
+
+        if resource == "api/auth/login" and self.command == "POST":
+            data = self._json_body()
+            raw_username = data.get("username")
+            raw_password = data.get("password")
+            if not isinstance(raw_username, str) or not isinstance(raw_password, str):
+                raise WebRequestError(400, "请输入管理员账号和密码。")
+            username = raw_username.strip()
+            with self._admin_connection(token) as (conn, _admin):
+                creds = get_web_admin_credentials(conn)
+                if creds is None:
+                    raise WebRequestError(409, "尚未设置管理员账号和密码，请先完成首次设置。")
+                user_ok = hmac.compare_digest(username, creds[0])
+                pass_ok = verify_web_password(raw_password, creds[1])
+                if not (user_ok and pass_ok):
+                    raise WebRequestError(401, "管理员账号或密码错误。")
+                session_id = create_web_session(conn, token, creds[0])
+            self._send_json(
+                200,
+                {"ok": True, "username": creds[0]},
+                {"Set-Cookie": self._session_cookie_header(token, session_id, ADMIN_SESSION_TTL_SECONDS)},
+            )
+            return
+
+        if resource == "api/auth/logout" and self.command == "POST":
+            self._require_write_headers()
+            with self._admin_connection(token) as (conn, _admin):
+                delete_web_session(conn, self._session_cookie_value())
+            self._send_json(
+                200,
+                {"ok": True},
+                {"Set-Cookie": self._session_cookie_header(token, "", 0)},
+            )
+            return
+
+        if resource == "api/auth/password" and self.command == "POST":
+            data = self._json_body()
+            current_password = data.get("current_password")
+            if not isinstance(current_password, str) or not current_password:
+                raise WebRequestError(400, "请输入当前密码。")
+            with self._admin_connection(token) as (conn, _admin):
+                current_user = self._require_web_session(conn, token)
+                creds = get_web_admin_credentials(conn)
+                if creds is None or not verify_web_password(current_password, creds[1]):
+                    raise WebRequestError(401, "当前密码不正确。")
+                raw_new_user = data.get("username")
+                target_user = current_user if raw_new_user in (None, "") else raw_new_user
+                new_username, new_password = validate_web_credentials(target_user, data.get("new_password"))
+                confirm_password = data.get("confirm_password")
+                if not isinstance(confirm_password, str) or not hmac.compare_digest(new_password, confirm_password):
+                    raise WebRequestError(400, "两次输入的新密码不一致。")
+                set_web_admin_credentials(conn, new_username, new_password)
+                delete_all_web_sessions(conn)
+                session_id = create_web_session(conn, token, new_username)
+            self._send_json(
+                200,
+                {"ok": True, "username": new_username},
+                {"Set-Cookie": self._session_cookie_header(token, session_id, ADMIN_SESSION_TTL_SECONDS)},
+            )
+            return
+
         if resource == "api/users" and self.command == "GET":
             with self._admin_connection(token) as (conn, admin):
-                self._send_json(200, web_users_payload(conn, admin))
+                web_admin = self._require_web_session(conn, token)
+                payload = web_users_payload(conn, admin)
+                payload["web_admin"] = web_admin
+                self._send_json(200, payload)
             return
 
         if resource == "api/users" and self.command == "POST":
@@ -1308,6 +1585,7 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
             if isinstance(quota_gb, bool) or not isinstance(quota_gb, (str, int, float)):
                 raise WebRequestError(400, "流量额度必须是数字，单位为 GB。")
             with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
                 if conn.execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone():
                     raise WebRequestError(409, "用户已存在。")
                 self._quiet_call(cmd_add, conn, argparse.Namespace(username=username, quota_gb=str(quota_gb)))
@@ -1321,6 +1599,7 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
                 raise WebRequestError(400, "服务器月流量必须是数字，单位为 TB。")
             quota_bytes = parse_server_quota_tb(str(quota_tb))
             with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
                 set_server_monthly_quota(conn, quota_bytes)
                 render_subscriptions(conn)
             self._send_json(200, {"ok": True})
@@ -1332,6 +1611,7 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
             operation = match.group(2)
             data = self._json_body()
             with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
                 row = self._web_user(conn, username)
                 if operation == "quota":
                     quota_gb = data.get("quota_gb")
@@ -1353,6 +1633,7 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
             self._require_write_headers()
             username = urllib.parse.unquote(match.group(1))
             with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
                 row = self._web_user(conn, username)
                 if row["is_admin"]:
                     raise WebRequestError(403, "不能删除当前管理员。")
@@ -1428,6 +1709,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("collect", help=argparse.SUPPRESS)
     sub.add_parser("cleanup", help=argparse.SUPPRESS)
     sub.add_parser("render", help="重建全部用户配置")
+    sub.add_parser("reset-web-password", help="重置管理网页的管理员账号和密码")
     web = sub.add_parser("web", help="运行仅限本机访问的管理员网页后端")
     web.add_argument("--port", type=int, default=WEB_PORT)
     return parser
@@ -1458,6 +1740,7 @@ def main() -> int:
                     "collect": cmd_collect,
                     "cleanup": cmd_cleanup,
                     "render": cmd_render,
+                    "reset-web-password": cmd_reset_web_password,
                 }
                 handlers[args.command](conn, args)
         return 0
