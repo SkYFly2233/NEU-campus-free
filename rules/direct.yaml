@@ -1,19 +1,6 @@
 payload:
   # 域名和软件直连
   - DOMAIN-SUFFIX,neu.edu.cn
-  - DOMAIN,pan.baidu.com
-  - DOMAIN,byr.pt
-  - PROCESS-NAME,QQ.exe
-  - PROCESS-NAME,Weixin.exe
-  - PROCESS-NAME,tailscaled.exe
-  - PROCESS-NAME,BaiduNetdisk.exe
-  - PROCESS-NAME,baidunetdiskhost.exe
-  - PROCESS-NAME,BaiduNetdiskUnite.exe
-  - PROCESS-NAME,GameViewer.exe
-  - PROCESS-NAME,GameViewerServer.exe
-  - PROCESS-NAME,Moonlight.exe
-  - PROCESS-NAME,Sunshine.exe
-  - PROCESS-NAME,ToDesk.exe
 
   # 校园网网段直连。no-resolve：目标是域名时跳过，避免触发 DNS。
   - IP-CIDR,202.118.0.0/19,no-resolve
