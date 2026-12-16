@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="auto">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,24 +7,99 @@
 <style>
   :root {
     --bg: #181a23;
+    --rail: #1a1c27;
     --sidebar: #1e202c;
     --surface: #232635;
     --card: #1f2230;
     --card-hover: #282c3e;
+    --input-bg: #151720;
+    --track-bg: #14161f;
+    --toast-bg: #272b3b;
+    --active-card-bg: linear-gradient(135deg, rgba(37,99,235,.22), rgba(30,32,44,.95));
     --border: #2e3347;
     --border-light: #3a4058;
     --text: #e6ebf5;
     --muted: #8b94ab;
+    --nav-text: #c5cde0;
     --primary: #2563eb;
+    --primary-text: #93c5fd;
     --primary-bg: rgba(37, 99, 235, 0.18);
     --primary-border: rgba(59, 130, 246, 0.45);
     --green: #22c55e;
+    --green-text: #86efac;
     --green-bg: rgba(34, 197, 94, 0.15);
     --amber: #f59e0b;
     --amber-bg: rgba(245, 158, 11, 0.16);
     --red: #ef4444;
+    --red-text: #fca5a5;
     --red-bg: rgba(239, 68, 68, 0.16);
+    --scroll-track: #161822;
+    --scroll-thumb: #3d4460;
     --radius: 10px;
+  }
+  html[data-theme="light"] {
+    --bg: #f1f5f9;
+    --rail: #ffffff;
+    --sidebar: #f8fafc;
+    --surface: #ffffff;
+    --card: #f8fafc;
+    --card-hover: #eef2f7;
+    --input-bg: #ffffff;
+    --track-bg: #e2e8f0;
+    --toast-bg: #ffffff;
+    --active-card-bg: linear-gradient(135deg, rgba(37,99,235,.14), rgba(239,246,255,.95));
+    --border: #dce3ee;
+    --border-light: #cbd5e1;
+    --text: #0f172a;
+    --muted: #64748b;
+    --nav-text: #334155;
+    --primary: #2563eb;
+    --primary-text: #1d4ed8;
+    --primary-bg: rgba(37, 99, 235, 0.10);
+    --primary-border: rgba(37, 99, 235, 0.35);
+    --green: #16a34a;
+    --green-text: #15803d;
+    --green-bg: rgba(22, 163, 74, 0.12);
+    --amber: #d97706;
+    --amber-bg: rgba(217, 119, 6, 0.12);
+    --red: #dc2626;
+    --red-text: #b91c1c;
+    --red-bg: rgba(220, 38, 38, 0.10);
+    --scroll-track: #e2e8f0;
+    --scroll-thumb: #94a3b8;
+  }
+  @media (prefers-color-scheme: light) {
+    html[data-theme="auto"] {
+      --bg: #f1f5f9;
+      --rail: #ffffff;
+      --sidebar: #f8fafc;
+      --surface: #ffffff;
+      --card: #f8fafc;
+      --card-hover: #eef2f7;
+      --input-bg: #ffffff;
+      --track-bg: #e2e8f0;
+      --toast-bg: #ffffff;
+      --active-card-bg: linear-gradient(135deg, rgba(37,99,235,.14), rgba(239,246,255,.95));
+      --border: #dce3ee;
+      --border-light: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --nav-text: #334155;
+      --primary: #2563eb;
+      --primary-text: #1d4ed8;
+      --primary-bg: rgba(37, 99, 235, 0.10);
+      --primary-border: rgba(37, 99, 235, 0.35);
+      --green: #16a34a;
+      --green-text: #15803d;
+      --green-bg: rgba(22, 163, 74, 0.12);
+      --amber: #d97706;
+      --amber-bg: rgba(217, 119, 6, 0.12);
+      --red: #dc2626;
+      --red-text: #b91c1c;
+      --red-bg: rgba(220, 38, 38, 0.10);
+      --scroll-track: #e2e8f0;
+      --scroll-thumb: #94a3b8;
+    }
   }
   * { box-sizing: border-box; }
   html, body {
@@ -46,10 +121,10 @@
     background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 500;
   }
   button.primary:hover:not(:disabled) { background: #1d4ed8; }
-  button.danger { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.1); }
+  button.danger { color: var(--red-text); border-color: rgba(239,68,68,.35); background: var(--red-bg); }
   button.danger:hover:not(:disabled) { background: rgba(239,68,68,.22); }
   input {
-    font: inherit; color: var(--text); background: #151720;
+    font: inherit; color: var(--text); background: var(--input-bg);
     border: 1px solid var(--border); border-radius: 7px;
     padding: 8px 10px; outline: none; width: 100%;
   }
@@ -65,7 +140,7 @@
   .nav-rail {
     width: 176px;
     flex-shrink: 0;
-    background: #1a1c27;
+    background: var(--rail);
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
@@ -118,7 +193,7 @@
     gap: 11px;
     padding: 10px 12px;
     border-radius: 8px;
-    color: #c5cde0;
+    color: var(--nav-text);
     font-size: 13.5px;
     font-weight: 500;
     white-space: nowrap;
@@ -126,8 +201,8 @@
     text-decoration: none;
   }
   .rail-item:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #fff;
+    background: var(--card-hover);
+    color: var(--text);
     text-decoration: none;
   }
   .rail-item.active {
@@ -151,6 +226,9 @@
   .rail-footer {
     padding: 10px 8px;
     border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .rail-toggle {
     width: 100%;
@@ -159,7 +237,7 @@
     justify-content: center;
     gap: 8px;
     padding: 8px 10px;
-    background: rgba(255,255,255,.04);
+    background: var(--card);
     border: 1px solid var(--border);
     border-radius: 8px;
     color: var(--muted);
@@ -171,7 +249,7 @@
     stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
     transition: transform .2s ease;
   }
-  .nav-rail.collapsed .rail-toggle svg { transform: rotate(180deg); }
+  .nav-rail.collapsed .rail-toggle.collapse-btn svg { transform: rotate(180deg); }
 
   /* Middle Column: Subscriptions */
   .sidebar {
@@ -206,7 +284,7 @@
     display: flex; align-items: center; justify-content: space-between;
   }
   .privacy-tag {
-    font-size: 11px; font-weight: 500; color: #86efac;
+    font-size: 11px; font-weight: 500; color: var(--green-text);
     background: var(--green-bg); padding: 2px 7px; border-radius: 999px;
   }
   .field { margin-bottom: 8px; }
@@ -232,7 +310,7 @@
   .sub-item:hover { border-color: var(--border-light); background: var(--card-hover); }
   .sub-item.active {
     border-color: var(--primary-border);
-    background: linear-gradient(135deg, rgba(37,99,235,.22), rgba(30,32,44,.95));
+    background: var(--active-card-bg);
   }
   .sub-item-top {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -245,9 +323,9 @@
     font-size: 11px; padding: 1px 7px; border-radius: 5px;
     border: 1px solid var(--border); color: var(--muted); flex-shrink: 0;
   }
-  .badge.blue { color: #93c5fd; background: var(--primary-bg); border-color: var(--primary-border); }
-  .badge.green { color: #86efac; background: var(--green-bg); border-color: rgba(34,197,94,.35); }
-  .badge.red { color: #fca5a5; background: var(--red-bg); border-color: rgba(239,68,68,.35); }
+  .badge.blue { color: var(--primary-text); background: var(--primary-bg); border-color: var(--primary-border); }
+  .badge.green { color: var(--green-text); background: var(--green-bg); border-color: rgba(34,197,94,.35); }
+  .badge.red { color: var(--red-text); background: var(--red-bg); border-color: rgba(239,68,68,.35); }
   .sub-url {
     margin-top: 5px; font-size: 11.5px; color: var(--muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -258,7 +336,7 @@
     font-size: 11.5px; color: var(--muted);
   }
   .progress {
-    height: 4px; background: #14161f; border-radius: 999px;
+    height: 4px; background: var(--track-bg); border-radius: 999px;
     overflow: hidden; margin-top: 6px;
   }
   .progress > span {
@@ -315,13 +393,13 @@
   }
   .groups-scroll::-webkit-scrollbar-track,
   .sub-list::-webkit-scrollbar-track {
-    background: #161822;
+    background: var(--scroll-track);
   }
   .groups-scroll::-webkit-scrollbar-thumb,
   .sub-list::-webkit-scrollbar-thumb {
-    background: #3d4460;
+    background: var(--scroll-thumb);
     border-radius: 999px;
-    border: 2px solid #161822;
+    border: 2px solid var(--scroll-track);
   }
   .groups-scroll::-webkit-scrollbar-thumb:hover,
   .sub-list::-webkit-scrollbar-thumb:hover {
@@ -375,7 +453,7 @@
   .region-test-btn:hover:not(:disabled) { background: var(--primary-bg); border-color: var(--primary-border); color: #93c5fd; }
   .count-pill {
     min-width: 26px; height: 22px; padding: 0 7px; border-radius: 999px;
-    background: rgba(37,99,235,.2); color: #93c5fd;
+    background: var(--primary-bg); color: var(--primary-text);
     font-size: 12px; font-weight: 600; display: inline-grid; place-items: center;
   }
   .chevron {
@@ -439,7 +517,7 @@
   /* Toast & Login Modal */
   .toast {
     position: fixed; right: 18px; bottom: 18px; z-index: 90;
-    background: #272b3b; border: 1px solid var(--border-light);
+    background: var(--toast-bg); border: 1px solid var(--border-light);
     color: var(--text); padding: 10px 14px; border-radius: 8px;
     box-shadow: 0 10px 28px rgba(0,0,0,.45); font-size: 13px;
     display: none; max-width: 360px;
@@ -504,7 +582,11 @@
     </div>
 
     <div class="rail-footer">
-      <button type="button" class="rail-toggle" id="railToggleBtn" title="收起/展开侧边栏">
+      <button type="button" class="rail-toggle" id="themeToggleBtn" title="切换主题（跟随系统 / 深色 / 浅色）">
+        <span id="themeIcon">🌓</span>
+        <span class="rail-label" id="themeLabel">跟随系统</span>
+      </button>
+      <button type="button" class="rail-toggle collapse-btn" id="railToggleBtn" title="收起/展开侧边栏">
         <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
         <span class="rail-label">收起菜单</span>
       </button>
@@ -612,6 +694,27 @@
   document.getElementById("navHubLink").href = `/user/${token}/hub`;
   document.getElementById("navRulesLink").href = `/user/${token}/rules`;
   document.getElementById("navProfilesLink").href = `/user/${token}/profiles`;
+
+  // Theme toggle (shared across all 4 consoles)
+  const THEME_KEY = "neu_verge_theme";
+  const THEME_ORDER = ["auto", "dark", "light"];
+  const THEME_META = {
+    auto:  { icon: "🌓", label: "跟随系统" },
+    dark:  { icon: "🌙", label: "深色模式" },
+    light: { icon: "☀️", label: "浅色模式" },
+  };
+  function applyTheme(mode) {
+    const valid = THEME_ORDER.includes(mode) ? mode : "auto";
+    document.documentElement.setAttribute("data-theme", valid);
+    document.getElementById("themeIcon").textContent = THEME_META[valid].icon;
+    document.getElementById("themeLabel").textContent = THEME_META[valid].label;
+    try { localStorage.setItem(THEME_KEY, valid); } catch (_) {}
+  }
+  applyTheme(localStorage.getItem(THEME_KEY) || "auto");
+  document.getElementById("themeToggleBtn").onclick = () => {
+    const cur = document.documentElement.getAttribute("data-theme") || "auto";
+    applyTheme(THEME_ORDER[(THEME_ORDER.indexOf(cur) + 1) % THEME_ORDER.length]);
+  };
 
   // Collapsible far-left navigation rail
   const navRailEl = document.getElementById("navRail");

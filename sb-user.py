@@ -79,6 +79,12 @@ TOKEN_RE = re.compile(r"^[a-f0-9]{64}$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 # user id -> combined upload+download bytes at the previous admin poll
 _speed_sample: tuple[float, dict[int, int]] | None = None
+# user id -> {"v4": bytes, "v6": bytes} from previous read_counters()
+_stack_prev: dict[int, dict[str, int]] = {}
+# user id -> {"v4_ts": float, "v6_ts": float, "last": str}
+_stack_activity: dict[int, dict[str, object]] = {}
+# (total_ticks, idle_ticks) from previous /proc/stat read
+_cpu_sample: tuple[int, int] | None = None
 
 
 class ManagerError(RuntimeError):
@@ -204,6 +210,13 @@ def connect() -> sqlite3.Connection:
             enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS daily_traffic (
+            day TEXT NOT NULL,
+            username TEXT NOT NULL,
+            upload_bytes INTEGER NOT NULL DEFAULT 0,
+            download_bytes INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (day, username)
         );
         """
     )
@@ -858,9 +871,10 @@ def remove_counter_rules() -> None:
 
 def read_counters() -> tuple[dict[int, dict[str, int]], set[tuple[int, str]]]:
     totals: dict[int, dict[str, int]] = {}
+    per_stack: dict[int, dict[str, int]] = {}
     seen: set[tuple[int, str]] = set()
     pattern = re.compile(r"^\[[0-9]+:([0-9]+)\].*--comment\s+\"?SBU:([0-9]+):(up|down)\"?")
-    for tool in ("iptables-save", "ip6tables-save"):
+    for tool, stack_key in (("iptables-save", "v4"), ("ip6tables-save", "v6")):
         if not command_exists(tool):
             continue
         result = run([tool, "-c", "-t", "filter"], check=False, capture=True)
@@ -870,8 +884,182 @@ def read_counters() -> tuple[dict[int, dict[str, int]], set[tuple[int, str]]]:
                 continue
             count, user_id, direction = int(match.group(1)), int(match.group(2)), match.group(3)
             totals.setdefault(user_id, {"up": 0, "down": 0})[direction] += count
+            per_stack.setdefault(user_id, {"v4": 0, "v6": 0})[stack_key] += count
             seen.add((user_id, direction))
+
+    now_mono = time.monotonic()
+    for user_id, cur in per_stack.items():
+        prev = _stack_prev.get(user_id)
+        if prev is not None:
+            v4_inc = cur["v4"] > prev["v4"]
+            v6_inc = cur["v6"] > prev["v6"]
+            if v4_inc or v6_inc:
+                act = _stack_activity.setdefault(user_id, {"v4_ts": 0.0, "v6_ts": 0.0, "last": ""})
+                if v4_inc:
+                    act["v4_ts"] = now_mono
+                if v6_inc:
+                    act["v6_ts"] = now_mono
+                v4_recent = (now_mono - float(act["v4_ts"])) <= 60.0
+                v6_recent = (now_mono - float(act["v6_ts"])) <= 60.0
+                if v4_recent and v6_recent:
+                    act["last"] = "dual"
+                elif v6_recent:
+                    act["last"] = "ipv6"
+                elif v4_recent:
+                    act["last"] = "ipv4"
+        _stack_prev[user_id] = cur
     return totals, seen
+
+
+def get_user_net_stack(user_id: int) -> tuple[str, str]:
+    act = _stack_activity.get(user_id)
+    if not act:
+        return "idle", ""
+    now_mono = time.monotonic()
+    v4_recent = float(act.get("v4_ts", 0.0)) > 0 and (now_mono - float(act["v4_ts"])) <= 60.0
+    v6_recent = float(act.get("v6_ts", 0.0)) > 0 and (now_mono - float(act["v6_ts"])) <= 60.0
+    last = str(act.get("last") or "")
+    if v4_recent and v6_recent:
+        return "dual", "dual"
+    if v6_recent:
+        return "ipv6", "ipv6"
+    if v4_recent:
+        return "ipv4", "ipv4"
+    return "idle", last
+
+
+def today_bj_str() -> str:
+    tz_bj = dt.timezone(dt.timedelta(hours=8))
+    return dt.datetime.now(tz_bj).strftime("%Y-%m-%d")
+
+
+def record_daily_traffic(conn: sqlite3.Connection, username: str, delta_up: int, delta_down: int) -> None:
+    if delta_up <= 0 and delta_down <= 0:
+        return
+    day = today_bj_str()
+    conn.execute(
+        """INSERT INTO daily_traffic (day, username, upload_bytes, download_bytes)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(day, username) DO UPDATE SET
+             upload_bytes = upload_bytes + excluded.upload_bytes,
+             download_bytes = download_bytes + excluded.download_bytes""",
+        (day, username, delta_up, delta_down),
+    )
+
+
+def build_daily_traffic_payload(conn: sqlite3.Connection, usernames: list[str]) -> dict[str, object]:
+    tz_bj = dt.timezone(dt.timedelta(hours=8))
+    today = dt.datetime.now(tz_bj).date()
+    days = [(today - dt.timedelta(days=offset)).strftime("%Y-%m-%d") for offset in range(29, -1, -1)]
+    cutoff = (today - dt.timedelta(days=40)).strftime("%Y-%m-%d")
+    conn.execute("DELETE FROM daily_traffic WHERE day < ?", (cutoff,))
+    rows = conn.execute(
+        "SELECT day, username, upload_bytes, download_bytes FROM daily_traffic WHERE day >= ?",
+        (days[0],),
+    ).fetchall()
+    by_user_map: dict[str, dict[str, tuple[int, int]]] = {u: {} for u in usernames}
+    all_map: dict[str, list[int]] = {d: [0, 0] for d in days}
+    for r in rows:
+        d, uname = r["day"], r["username"]
+        up, down = int(r["upload_bytes"]), int(r["download_bytes"])
+        if d in all_map:
+            all_map[d][0] += up
+            all_map[d][1] += down
+        if uname in by_user_map:
+            by_user_map[uname][d] = (up, down)
+
+    def _series(src: dict[str, tuple[int, int]] | dict[str, list[int]]) -> list[dict[str, int]]:
+        out = []
+        for d in days:
+            pair = src.get(d, (0, 0))
+            up, down = int(pair[0]), int(pair[1])
+            out.append({"up": up, "down": down, "total": up + down})
+        return out
+
+    return {
+        "days": days,
+        "labels": [d[5:] for d in days],
+        "all": _series(all_map),
+        "by_user": {u: _series(by_user_map[u]) for u in usernames},
+    }
+
+
+def read_system_health() -> dict[str, object]:
+    global _cpu_sample
+    cpu_pct = 0.0
+    try:
+        parts = Path("/proc/stat").read_text(encoding="utf-8").splitlines()[0].split()[1:]
+        vals = [int(x) for x in parts[:8]]
+        idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+        total = sum(vals)
+        if _cpu_sample is not None:
+            dt_total = total - _cpu_sample[0]
+            dt_idle = idle - _cpu_sample[1]
+            if dt_total > 0:
+                cpu_pct = round(max(0.0, min(100.0, (1.0 - dt_idle / dt_total) * 100.0)), 1)
+        _cpu_sample = (total, idle)
+    except Exception:
+        pass
+
+    mem_total = mem_avail = swap_total = swap_free = 0
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                mem_total = int(line.split()[1]) * 1024
+            elif line.startswith("MemAvailable:"):
+                mem_avail = int(line.split()[1]) * 1024
+            elif line.startswith("SwapTotal:"):
+                swap_total = int(line.split()[1]) * 1024
+            elif line.startswith("SwapFree:"):
+                swap_free = int(line.split()[1]) * 1024
+    except Exception:
+        pass
+    mem_used = max(0, mem_total - mem_avail)
+    mem_pct = round((mem_used / mem_total) * 100.0, 1) if mem_total else 0.0
+
+    disk_total = disk_used = 0
+    disk_pct = 0.0
+    try:
+        du = shutil.disk_usage("/etc" if Path("/etc").exists() else "/")
+        disk_total, disk_used = du.total, du.used
+        disk_pct = round((disk_used / disk_total) * 100.0, 1) if disk_total else 0.0
+    except Exception:
+        pass
+
+    sb_active = False
+    sb_uptime_sec = 0
+    try:
+        if command_exists("systemctl"):
+            res = run(
+                ["systemctl", "show", "sing-box", "-p", "ActiveState", "-p", "ActiveEnterTimestampMonotonic"],
+                check=False,
+                capture=True,
+            )
+            kv = {}
+            for ln in res.stdout.splitlines():
+                if "=" in ln:
+                    k, v = ln.split("=", 1)
+                    kv[k.strip()] = v.strip()
+            sb_active = kv.get("ActiveState") == "active"
+            enter_us = int(kv.get("ActiveEnterTimestampMonotonic") or "0")
+            if sb_active and enter_us > 0:
+                sb_uptime_sec = max(0, int(time.monotonic() - enter_us / 1_000_000.0))
+    except Exception:
+        pass
+
+    return {
+        "cpu_percent": cpu_pct,
+        "mem_total_bytes": mem_total,
+        "mem_used_bytes": mem_used,
+        "mem_percent": mem_pct,
+        "swap_total_bytes": swap_total,
+        "swap_used_bytes": max(0, swap_total - swap_free),
+        "disk_total_bytes": disk_total,
+        "disk_used_bytes": disk_used,
+        "disk_percent": disk_pct,
+        "sing_box_active": sb_active,
+        "sing_box_uptime_seconds": sb_uptime_sec,
+    }
 
 
 def rollover_monthly_usage(conn: sqlite3.Connection) -> bool:
@@ -911,6 +1099,7 @@ def collect_usage(conn: sqlite3.Connection, *, render: bool = True) -> None:
                last_upload_counter=?, last_download_counter=?, updated_at=? WHERE id=?""",
             (delta_up, delta_down, current["up"], current["down"], now_iso(), row["id"]),
         )
+        record_daily_traffic(conn, row["username"], delta_up, delta_down)
     conn.commit()
     expected = {(row["id"], direction) for row in users for direction in ("up", "down")}
     if not expected.issubset(seen):
@@ -1188,6 +1377,7 @@ def web_user_payload(
     used = row["upload_bytes"] + row["download_bytes"]
     quota = row["quota_bytes"]
     display = subscription_usage(row, everyone, monthly_quota)
+    net_stack, last_net_stack = get_user_net_stack(int(row["id"]))
     return {
         "username": row["username"],
         "is_admin": bool(row["is_admin"]),
@@ -1205,6 +1395,8 @@ def web_user_payload(
         "display_remaining_bytes": display["remaining_bytes"],
         "uses_server_quota": display["uses_server_quota"],
         "speed_bps": speed_bps,
+        "net_stack": net_stack,
+        "last_net_stack": last_net_stack,
         "subscription": user_link(row),
     }
 
@@ -1219,13 +1411,21 @@ def web_users_payload(conn: sqlite3.Connection, admin: sqlite3.Row) -> dict[str,
     total_up = sum(row["upload_bytes"] for row in rows)
     total_down = sum(row["download_bytes"] for row in rows)
     total_used = total_up + total_down
+    now_utc = dt.datetime.now(dt.timezone.utc)
+    if now_utc.month == 12:
+        next_month = dt.datetime(now_utc.year + 1, 1, 1, tzinfo=dt.timezone.utc)
+    else:
+        next_month = dt.datetime(now_utc.year, now_utc.month + 1, 1, tzinfo=dt.timezone.utc)
+    days_until_reset = max(1, (next_month.date() - now_utc.date()).days)
     return {
         "admin": admin["username"],
         "refreshed_at": now_iso(),
         "traffic_month": current_traffic_month(),
+        "days_until_reset": days_until_reset,
         "server_monthly_quota_bytes": monthly_quota,
         "server_monthly_quota_tb": round(monthly_quota / TIB, 6),
         "server_monthly_remaining_bytes": max(monthly_quota - total_used, 0),
+        "daily_traffic": build_daily_traffic_payload(conn, [r["username"] for r in rows]),
         "totals": {
             "user_count": len(rows),
             "upload_bytes": total_up,
@@ -2386,6 +2586,12 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
                     raise WebRequestError(403, "不能删除当前管理员。")
                 self._quiet_call(cmd_delete, conn, argparse.Namespace(username=username, yes=True))
             self._send_json(200, {"ok": True})
+            return
+
+        if resource == "api/system/health" and self.command == "GET":
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+            self._send_json(200, read_system_health())
             return
 
         if resource == "api/subhub/groups" and self.command == "GET":

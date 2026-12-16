@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="auto">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -8,24 +8,104 @@
   <style>
     :root {
       --bg: #181a23;
+      --rail: #1a1c27;
       --sidebar: #1e202c;
       --surface: #232635;
       --card: #1f2230;
       --card-hover: #282c3e;
+      --input-bg: #151720;
+      --track-bg: #14161f;
+      --th-bg: rgba(0,0,0,.22);
+      --row-hover: rgba(255,255,255,.025);
       --border: #2e3347;
       --border-light: #3a4058;
       --text: #e6ebf5;
       --muted: #8b94ab;
+      --nav-text: #c5cde0;
       --primary: #2563eb;
+      --primary-text: #93c5fd;
       --primary-bg: rgba(37, 99, 235, 0.18);
       --primary-border: rgba(59, 130, 246, 0.45);
       --good: #22c55e;
+      --good-text: #86efac;
       --good-bg: rgba(34, 197, 94, 0.15);
       --warn: #f59e0b;
+      --warn-text: #fcd34d;
+      --warn-bg: rgba(245, 158, 11, 0.16);
       --danger: #ef4444;
+      --danger-text: #fca5a5;
       --danger-bg: rgba(239, 68, 68, 0.14);
+      --scroll-track: #161822;
+      --scroll-thumb: #3d4460;
       --radius: 10px;
     }
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --rail: #ffffff;
+      --sidebar: #f8fafc;
+      --surface: #ffffff;
+      --card: #f8fafc;
+      --card-hover: #eef2f7;
+      --input-bg: #ffffff;
+      --track-bg: #e2e8f0;
+      --th-bg: #f1f5f9;
+      --row-hover: rgba(15, 23, 42, .03);
+      --border: #dce3ee;
+      --border-light: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --nav-text: #334155;
+      --primary: #2563eb;
+      --primary-text: #1d4ed8;
+      --primary-bg: rgba(37, 99, 235, 0.10);
+      --primary-border: rgba(37, 99, 235, 0.35);
+      --good: #16a34a;
+      --good-text: #15803d;
+      --good-bg: rgba(22, 163, 74, 0.12);
+      --warn: #d97706;
+      --warn-text: #b45309;
+      --warn-bg: rgba(217, 119, 6, 0.12);
+      --danger: #dc2626;
+      --danger-text: #b91c1c;
+      --danger-bg: rgba(220, 38, 38, 0.10);
+      --scroll-track: #e2e8f0;
+      --scroll-thumb: #94a3b8;
+    }
+    @media (prefers-color-scheme: light) {
+      html[data-theme="auto"] {
+        --bg: #f1f5f9;
+        --rail: #ffffff;
+        --sidebar: #f8fafc;
+        --surface: #ffffff;
+        --card: #f8fafc;
+        --card-hover: #eef2f7;
+        --input-bg: #ffffff;
+        --track-bg: #e2e8f0;
+        --th-bg: #f1f5f9;
+        --row-hover: rgba(15, 23, 42, .03);
+        --border: #dce3ee;
+        --border-light: #cbd5e1;
+        --text: #0f172a;
+        --muted: #64748b;
+        --nav-text: #334155;
+        --primary: #2563eb;
+        --primary-text: #1d4ed8;
+        --primary-bg: rgba(37, 99, 235, 0.10);
+        --primary-border: rgba(37, 99, 235, 0.35);
+        --good: #16a34a;
+        --good-text: #15803d;
+        --good-bg: rgba(22, 163, 74, 0.12);
+        --warn: #d97706;
+        --warn-text: #b45309;
+        --warn-bg: rgba(217, 119, 6, 0.12);
+        --danger: #dc2626;
+        --danger-text: #b91c1c;
+        --danger-bg: rgba(220, 38, 38, 0.10);
+        --scroll-track: #e2e8f0;
+        --scroll-thumb: #94a3b8;
+      }
+    }
+
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; height: 100%; min-width: 320px;
@@ -33,17 +113,17 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       font-size: 14px; line-height: 1.45;
     }
-    a { color: #60a5fa; text-decoration: none; }
-    button, input { font: inherit; }
+    a { color: var(--primary-text); text-decoration: none; }
+    button, input, select { font: inherit; }
     button { cursor: pointer; }
     button:disabled { cursor: not-allowed; opacity: .48; }
 
-    /* Shared Far-left Collapsible Navigation Rail */
+    /* Far-left Collapsible Navigation Rail */
     .app { display: flex; height: 100vh; overflow: hidden; }
     .app[hidden], .auth-gate[hidden] { display: none; }
 
     .nav-rail {
-      width: 176px; flex-shrink: 0; background: #1a1c27;
+      width: 176px; flex-shrink: 0; background: var(--rail);
       border-right: 1px solid var(--border);
       display: flex; flex-direction: column;
       transition: width .2s ease; overflow: hidden; user-select: none;
@@ -68,13 +148,13 @@
     .rail-menu { flex: 1; padding: 12px 8px; display: flex; flex-direction: column; gap: 6px; }
     .rail-item {
       display: flex; align-items: center; gap: 11px; padding: 10px 12px;
-      border-radius: 8px; color: #c5cde0; font-size: 13.5px; font-weight: 500;
+      border-radius: 8px; color: var(--nav-text); font-size: 13.5px; font-weight: 500;
       white-space: nowrap; transition: background .15s ease, color .15s ease; text-decoration: none;
     }
-    .rail-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .rail-item:hover { background: var(--card-hover); color: var(--text); }
     .rail-item.active {
       background: linear-gradient(90deg, #1d4ed8, #2563eb); color: #fff;
-      box-shadow: 0 4px 12px rgba(37,99,235,.32);
+      box-shadow: 0 4px 12px rgba(37,99,235,.28);
     }
     .nav-rail.collapsed .rail-item { justify-content: center; padding: 10px 0; }
     .rail-icon { width: 20px; height: 20px; flex-shrink: 0; display: inline-grid; place-items: center; }
@@ -82,18 +162,18 @@
       width: 18px; height: 18px; stroke: currentColor; fill: none;
       stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
     }
-    .rail-footer { padding: 10px 8px; border-top: 1px solid var(--border); }
+    .rail-footer { padding: 10px 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
     .rail-toggle {
       width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 8px 10px; background: rgba(255,255,255,.04); border: 1px solid var(--border);
-      border-radius: 8px; color: var(--muted); font-size: 12.5px;
+      padding: 7px 10px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--muted); font-size: 12px;
     }
     .rail-toggle:hover { color: var(--text); background: var(--card-hover); }
     .rail-toggle svg {
-      width: 16px; height: 16px; stroke: currentColor; fill: none;
+      width: 15px; height: 15px; stroke: currentColor; fill: none;
       stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease;
     }
-    .nav-rail.collapsed .rail-toggle svg { transform: rotate(180deg); }
+    .nav-rail.collapsed .rail-toggle.collapse-btn svg { transform: rotate(180deg); }
 
     /* Right Main Area */
     .main {
@@ -111,39 +191,103 @@
     .auth {
       display: inline-flex; align-items: center; gap: 7px;
       padding: 3px 9px; border-radius: 999px;
-      background: var(--good-bg); color: #86efac; font-size: 12px; white-space: nowrap;
+      background: var(--good-bg); color: var(--good-text); font-size: 12px; white-space: nowrap;
     }
     .auth::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
     .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .content-scroll {
       flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
-      scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #464e6b #181a23;
+      scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
       padding: 16px 20px 36px;
     }
     .content-scroll::-webkit-scrollbar,
     .table-wrap::-webkit-scrollbar { width: 9px; height: 9px; }
     .content-scroll::-webkit-scrollbar-track,
-    .table-wrap::-webkit-scrollbar-track { background: #161822; }
+    .table-wrap::-webkit-scrollbar-track { background: var(--scroll-track); }
     .content-scroll::-webkit-scrollbar-thumb,
-    .table-wrap::-webkit-scrollbar-thumb {
-      background: #3d4460; border-radius: 999px; border: 2px solid #161822;
+    .table-wrap::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; border: 2px solid var(--scroll-track); }
+
+    /* 2x2 Visual Monitoring Dashboard Grid */
+    .viz-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1080px) {
+      .viz-grid { grid-template-columns: 1fr; }
+    }
+    .viz-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 17px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 215px;
+    }
+    .viz-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 8px;
+    }
+    .viz-title { font-size: 13px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    .viz-big { font-size: 26px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--primary-text); }
+    .viz-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .chart-box { width: 100%; height: 112px; position: relative; margin-top: 6px; }
+    .chart-box svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .chart-tooltip {
+      position: absolute; pointer-events: none; z-index: 20;
+      background: var(--sidebar); border: 1px solid var(--border-light); color: var(--text);
+      padding: 6px 9px; border-radius: 7px; font-size: 11.5px; line-height: 1.4;
+      box-shadow: 0 8px 20px rgba(0,0,0,.35); display: none; white-space: nowrap;
+    }
+    .mini-select {
+      padding: 4px 8px; font-size: 12px; border-radius: 6px;
+      background: var(--input-bg); border: 1px solid var(--border); color: var(--text);
+      outline: none; width: auto;
     }
 
-    .speed-banner {
-      display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
-      margin-bottom: 14px; padding: 16px 20px;
-      border: 1px solid var(--border); border-radius: var(--radius);
-      background: linear-gradient(135deg, rgba(37,99,235,.16), rgba(35,38,53,.96));
+    /* Ring Quota Card */
+    .quota-viz {
+      display: flex; align-items: center; gap: 20px; flex: 1; padding: 6px 0;
     }
-    .speed-value { font-size: 30px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: #93c5fd; }
-    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .metric, .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-    .metric { padding: 14px 16px; }
-    .metric-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .metric-label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-    .metric-value { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
-    .panel { overflow: hidden; }
+    .ring-wrap { width: 112px; height: 112px; position: relative; flex-shrink: 0; }
+    .ring-center {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .ring-pct { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ring-lbl { font-size: 11px; color: var(--muted); }
+    .quota-stats { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+    .qstat-label { font-size: 11.5px; color: var(--muted); }
+    .qstat-val { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    /* Health Card */
+    .health-rows { display: flex; flex-direction: column; gap: 11px; flex: 1; justify-content: center; }
+    .hrow-top { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 5px; font-variant-numeric: tabular-nums; }
+    .hrow-name { color: var(--muted); font-weight: 500; }
+    .health-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .health-pill.ok { background: var(--good-bg); color: var(--good-text); }
+    .health-pill.bad { background: var(--danger-bg); color: var(--danger-text); }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .pill.v6 { background: var(--good-bg); color: var(--good-text); border-color: rgba(34,197,94,.3); }
+    .pill.v4 { background: var(--warn-bg); color: var(--warn-text); border-color: rgba(245,158,11,.35); }
+    .pill.dual { background: var(--primary-bg); color: var(--primary-text); border-color: var(--primary-border); }
+    .pill.idle { background: var(--card); color: var(--muted); border-color: var(--border); font-weight: 500; }
+    .pill.blue { background: var(--primary-bg); color: var(--primary-text); border-color: var(--primary-border); }
+
+    /* Users Panel */
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
     .panel-head {
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
       padding: 14px 18px; border-bottom: 1px solid var(--border);
@@ -160,28 +304,28 @@
     .button:hover:not(:disabled) { border-color: var(--border-light); background: var(--card-hover); }
     .button.primary { border-color: var(--primary); background: var(--primary); color: #fff; font-weight: 500; }
     .button.primary:hover:not(:disabled) { background: #1d4ed8; }
-    .button.danger { color: #fca5a5; border-color: rgba(239,68,68,.35); background: var(--danger-bg); }
-    .button.danger:hover:not(:disabled) { background: rgba(239,68,68,.25); }
+    .button.danger { color: var(--danger-text); border-color: rgba(239,68,68,.35); background: var(--danger-bg); }
+    .button.danger:hover:not(:disabled) { background: rgba(239,68,68,.24); }
     .button.small { min-height: 28px; padding: 4px 9px; font-size: 12px; }
 
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; min-width: 1040px; border-collapse: collapse; }
+    table { width: 100%; min-width: 1120px; border-collapse: collapse; }
     th {
-      padding: 10px 12px; background: rgba(0,0,0,.22); color: var(--muted);
+      padding: 10px 12px; background: var(--th-bg); color: var(--muted);
       text-align: left; font-size: 12px; font-weight: 600;
     }
     td {
-      padding: 12px 12px; border-top: 1px solid rgba(255,255,255,.05);
+      padding: 11px 12px; border-top: 1px solid var(--border);
       font-size: 13px; vertical-align: middle;
     }
     tbody tr:first-child td { border-top: 0; }
-    tbody tr:hover td { background: rgba(255,255,255,.025); }
+    tbody tr:hover td { background: var(--row-hover); }
 
     .user-cell, .protocols, .actions, .dialog-actions { display: flex; align-items: center; }
     .user-cell { gap: 10px; }
     .avatar {
       width: 32px; height: 32px; display: grid; place-items: center; flex: 0 0 auto;
-      border-radius: 8px; background: var(--primary-bg); color: #93c5fd;
+      border-radius: 8px; background: var(--primary-bg); color: var(--primary-text);
       border: 1px solid var(--primary-border); font-weight: 650;
     }
     .username { font-weight: 600; }
@@ -191,14 +335,14 @@
     .protocols { gap: 5px; flex-wrap: wrap; }
     .protocol {
       padding: 2px 7px; border-radius: 5px; background: var(--card);
-      border: 1px solid var(--border); color: #cbd5e1; font-size: 11px;
+      border: 1px solid var(--border); color: var(--text); font-size: 11px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
     .number { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .quota { min-width: 170px; }
     .quota-text { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
-    .track { height: 6px; overflow: hidden; border-radius: 99px; background: #14161f; }
-    .bar { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3b82f6, #06b6d4); }
+    .track { height: 6px; overflow: hidden; border-radius: 99px; background: var(--track-bg); }
+    .bar { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3b82f6, #06b6d4); transition: width .25s ease; }
     .bar.warning { background: var(--warn); }
     .bar.over { background: var(--danger); }
     .actions { justify-content: flex-end; gap: 6px; white-space: nowrap; }
@@ -207,25 +351,25 @@
     .error-panel {
       display: none; padding: 10px 14px; margin-bottom: 14px;
       border: 1px solid rgba(239,68,68,.45); border-radius: 8px;
-      color: #fecaca; background: var(--danger-bg); font-size: 13px;
+      color: var(--danger-text); background: var(--danger-bg); font-size: 13px;
     }
 
     dialog {
       width: min(440px, calc(100% - 28px)); padding: 0;
       border: 1px solid var(--border-light); border-radius: 12px;
       color: var(--text); background: var(--sidebar);
-      box-shadow: 0 24px 64px rgba(0,0,0,.55);
+      box-shadow: 0 24px 64px rgba(0,0,0,.45);
     }
-    dialog::backdrop { background: rgba(10,12,18,.8); backdrop-filter: blur(4px); }
+    dialog::backdrop { background: rgba(10,12,18,.75); backdrop-filter: blur(4px); }
     .dialog-body { padding: 20px; }
     .dialog-title { margin: 0 0 6px; font-size: 17px; }
     .dialog-copy { margin: 0 0 16px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
     .field { margin-bottom: 13px; }
-    label { display: block; margin-bottom: 5px; font-size: 12.5px; font-weight: 600; color: #cbd5e1; }
+    label { display: block; margin-bottom: 5px; font-size: 12.5px; font-weight: 600; color: var(--text); }
     input {
       width: 100%; min-height: 38px; padding: 7px 10px;
       border: 1px solid var(--border); border-radius: 7px; outline: none;
-      color: var(--text); background: #151720;
+      color: var(--text); background: var(--input-bg);
     }
     input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.2); }
     .help { margin-top: 5px; color: var(--muted); font-size: 11px; }
@@ -234,25 +378,25 @@
     .toast {
       position: fixed; right: 18px; bottom: 18px; z-index: 120;
       max-width: min(400px, calc(100% - 36px)); padding: 10px 14px;
-      border-radius: 8px; color: var(--text); background: #272b3b;
-      border: 1px solid var(--border-light); box-shadow: 0 10px 28px rgba(0,0,0,.45);
+      border-radius: 8px; color: var(--text); background: var(--surface);
+      border: 1px solid var(--border-light); box-shadow: 0 10px 28px rgba(0,0,0,.35);
       opacity: 0; transform: translateY(8px); pointer-events: none; transition: .18s; font-size: 13px;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
-    .toast.error { border-color: rgba(239,68,68,.55); color: #fecaca; }
+    .toast.error { border-color: rgba(239,68,68,.55); color: var(--danger-text); }
 
     .auth-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
     .auth-card {
       width: min(400px, 100%); padding: 24px;
       border: 1px solid var(--border-light); border-radius: 12px;
-      background: var(--sidebar); box-shadow: 0 18px 44px rgba(0,0,0,.5);
+      background: var(--sidebar); box-shadow: 0 18px 44px rgba(0,0,0,.35);
     }
     .auth-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
     .auth-copy { margin: 0 0 16px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
     .auth-error {
       display: none; padding: 9px 12px; margin-bottom: 12px;
       border: 1px solid rgba(239,68,68,.45); border-radius: 8px;
-      color: #fecaca; background: var(--danger-bg); font-size: 12.5px;
+      color: var(--danger-text); background: var(--danger-bg); font-size: 12.5px;
     }
     .auth-submit { width: 100%; min-height: 40px; margin-top: 4px; font-weight: 600; }
     .auth-foot { margin: 12px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
@@ -266,13 +410,13 @@
       }
       .rail-brand { border-bottom: none; padding: 0 12px; }
       .rail-menu { flex-direction: row; padding: 6px 8px; overflow-x: auto; }
-      .rail-footer { display: none; }
+      .rail-footer { flex-direction: row; border-top: none; padding: 6px 8px; }
+      .rail-toggle.collapse-btn { display: none; }
       .nav-rail.collapsed .rail-label { display: inline; }
-      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 580px) {
-      .metrics { grid-template-columns: 1fr; }
-      .speed-banner, .panel-head { align-items: flex-start; flex-direction: column; }
+      .quota-viz { flex-direction: column; align-items: flex-start; }
+      .panel-head { align-items: flex-start; flex-direction: column; }
     }
   </style>
 </head>
@@ -307,7 +451,7 @@
   </section>
 
   <div class="app" id="app-shell" hidden>
-    <!-- Far-left Collapsible Navigation Rail (Unified across all 4 pages) -->
+    <!-- Far-left Collapsible Navigation Rail -->
     <nav class="nav-rail" id="navRail" aria-label="主导航">
       <div class="rail-brand">
         <div class="brand-logo">C</div>
@@ -345,7 +489,11 @@
       </div>
 
       <div class="rail-footer">
-        <button type="button" class="rail-toggle" id="railToggleBtn" title="收起/展开侧边栏">
+        <button type="button" class="rail-toggle" id="themeToggleBtn" title="切换主题（跟随系统 / 深色 / 浅色）">
+          <span id="themeIcon">🌓</span>
+          <span class="rail-label" id="themeLabel">跟随系统</span>
+        </button>
+        <button type="button" class="rail-toggle collapse-btn" id="railToggleBtn" title="收起/展开侧边栏">
           <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
           <span class="rail-label">收起菜单</span>
         </button>
@@ -370,35 +518,106 @@
       <div class="content-scroll">
         <div class="error-panel" id="error-panel" role="alert"></div>
 
-        <section class="speed-banner" aria-label="实时网速">
-          <div>
-            <div class="metric-label">实时网速</div>
-            <div class="speed-value" id="live-speed">—</div>
-          </div>
-          <p class="panel-note">全体用户上传与下载合计，每秒自动刷新</p>
+        <!-- 2x2 Visual Monitoring Dashboard -->
+        <section class="viz-grid" aria-label="实时监控图表">
+          <!-- Top-Left: Live Speed + 60s Waveform -->
+          <article class="viz-card">
+            <div class="viz-head">
+              <div>
+                <div class="viz-title">实时网速（60 秒波形）</div>
+                <div class="viz-big" id="live-speed">—</div>
+              </div>
+              <div style="text-align:right">
+                <div class="viz-sub" id="speed-peak">峰值 —</div>
+                <div class="viz-sub">每秒刷新</div>
+              </div>
+            </div>
+            <div class="chart-box" id="wave-box">
+              <svg id="wave-svg" viewBox="0 0 360 100" preserveAspectRatio="none"></svg>
+            </div>
+          </article>
+
+          <!-- Top-Right: 30-day Traffic Bar Chart -->
+          <article class="viz-card">
+            <div class="viz-head">
+              <div>
+                <div class="viz-title">近 30 天流量趋势（北京时间）</div>
+                <div class="viz-sub" id="daily-summary">30 天累计 —</div>
+              </div>
+              <select class="mini-select" id="daily-user-filter" title="切换查看全服或单个用户">
+                <option value="__all__">全服总计</option>
+              </select>
+            </div>
+            <div class="chart-box" id="bar-box">
+              <svg id="bar-svg" viewBox="0 0 360 100" preserveAspectRatio="none"></svg>
+              <div class="chart-tooltip" id="bar-tooltip"></div>
+            </div>
+          </article>
+
+          <!-- Bottom-Left: Server Monthly Quota Ring -->
+          <article class="viz-card">
+            <div class="viz-head">
+              <div class="viz-title">服务器月流量配额 <span id="traffic-month" style="font-weight:400">—</span></div>
+              <span class="pill blue" id="days-reset-pill">剩余 — 天重置</span>
+            </div>
+            <div class="quota-viz">
+              <div class="ring-wrap">
+                <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg)">
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="var(--track-bg)" stroke-width="10"></circle>
+                  <circle id="quota-ring-fg" cx="50" cy="50" r="40" fill="none" stroke="var(--primary)" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.33" stroke-dashoffset="251.33"></circle>
+                </svg>
+                <div class="ring-center">
+                  <div class="ring-pct" id="quota-ring-pct">0%</div>
+                  <div class="ring-lbl">已消耗</div>
+                </div>
+              </div>
+              <div class="quota-stats">
+                <div><div class="qstat-label">月流量上限</div><div class="qstat-val" id="server-quota">—</div></div>
+                <div><div class="qstat-label">剩余可用</div><div class="qstat-val" id="server-remaining">—</div></div>
+                <div><div class="qstat-label">本月上传</div><div class="qstat-val" id="total-upload">—</div></div>
+                <div><div class="qstat-label">本月下载</div><div class="qstat-val" id="total-download">—</div></div>
+                <div><div class="qstat-label">本月总已用</div><div class="qstat-val" id="total-used">—</div></div>
+                <div><div class="qstat-label">用户数量</div><div class="qstat-val" id="user-count">—</div></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Bottom-Right: VPS Health Status (5s poll) -->
+          <article class="viz-card">
+            <div class="viz-head">
+              <div class="viz-title">VPS 健康状态（5 秒刷新）</div>
+              <span class="health-pill ok" id="sb-health-pill">● sing-box 运行中</span>
+            </div>
+            <div class="health-rows">
+              <div>
+                <div class="hrow-top"><span class="hrow-name">CPU 占用</span><span id="health-cpu-text">—</span></div>
+                <div class="track"><div class="bar" id="health-cpu-bar" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="hrow-top"><span class="hrow-name">内存占用</span><span id="health-mem-text">—</span></div>
+                <div class="track"><div class="bar" id="health-mem-bar" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="hrow-top"><span class="hrow-name">磁盘占用</span><span id="health-disk-text">—</span></div>
+                <div class="track"><div class="bar" id="health-disk-bar" style="width:0%"></div></div>
+              </div>
+            </div>
+          </article>
         </section>
 
-        <section class="metrics" aria-label="整体流量摘要">
-          <article class="metric"><div class="metric-label">用户数量</div><div class="metric-value" id="user-count">—</div></article>
-          <article class="metric"><div class="metric-head"><div class="metric-label">服务器月流量上限</div><div class="secondary" id="traffic-month">—</div></div><div class="metric-value" id="server-quota">—</div></article>
-          <article class="metric"><div class="metric-label">服务器月流量可用</div><div class="metric-value" id="server-remaining">—</div></article>
-          <article class="metric"><div class="metric-label">本月上传</div><div class="metric-value" id="total-upload">—</div></article>
-          <article class="metric"><div class="metric-label">本月下载</div><div class="metric-value" id="total-download">—</div></article>
-          <article class="metric"><div class="metric-label">本月总计已用</div><div class="metric-value" id="total-used">—</div></article>
-        </section>
-
+        <!-- Users Table -->
         <section class="panel" aria-labelledby="users-title">
           <div class="panel-head">
             <div>
               <h2 id="users-title">用户与额度</h2>
-              <p class="panel-note">Hysteria2 与 TUIC 流量合并统计；额度 0 GB 表示不限量</p>
+              <p class="panel-note">Hysteria2 与 TUIC 流量合并统计；额度 0 GB 表示不限量；接入协议栈根据最近 60 秒双栈防火墙流量实时识别</p>
             </div>
             <button class="button primary" id="add-user" type="button">＋ 新建用户</button>
           </div>
           <div class="table-wrap">
             <table aria-label="用户流量和限额">
-              <thead><tr><th>用户</th><th>状态</th><th title="该用户上传与下载合计">实时速度</th><th>协议与端口</th><th>上传</th><th>下载</th><th title="该用户本月上传与下载之和">个人已用</th><th>总流量</th><th style="text-align:right">管理</th></tr></thead>
-              <tbody id="users"><tr><td colspan="9" class="loading">正在读取用户数据…</td></tr></tbody>
+              <thead><tr><th>用户</th><th>状态</th><th>接入协议栈</th><th title="该用户上传与下载合计">实时速度</th><th>协议与端口</th><th>上传</th><th>下载</th><th title="该用户本月上传与下载之和">个人已用</th><th>总流量</th><th style="text-align:right">管理</th></tr></thead>
+              <tbody id="users"><tr><td colspan="10" class="loading">正在读取用户数据…</td></tr></tbody>
             </table>
           </div>
         </section>
@@ -448,7 +667,29 @@
       'use strict';
       const $ = selector => document.querySelector(selector);
 
-      // Setup shared left navigation rail links & collapse state
+      // Unified Theme Manager (auto / dark / light)
+      const THEME_KEY = 'neu_verge_theme';
+      const THEME_ORDER = ['auto', 'dark', 'light'];
+      const THEME_META = {
+        auto: { icon: '🌓', label: '跟随系统' },
+        dark: { icon: '🌙', label: '深色模式' },
+        light: { icon: '☀️', label: '浅色模式' },
+      };
+      function applyTheme(mode) {
+        const valid = THEME_META[mode] ? mode : 'auto';
+        document.documentElement.setAttribute('data-theme', valid);
+        $('#themeIcon').textContent = THEME_META[valid].icon;
+        $('#themeLabel').textContent = THEME_META[valid].label;
+        try { localStorage.setItem(THEME_KEY, valid); } catch (_) {}
+      }
+      applyTheme(localStorage.getItem(THEME_KEY) || 'auto');
+      $('#themeToggleBtn').onclick = () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'auto';
+        const next = THEME_ORDER[(THEME_ORDER.indexOf(cur) + 1) % THEME_ORDER.length];
+        applyTheme(next);
+      };
+
+      // Unified Far-left Navigation Rail
       const pathParts = window.location.pathname.split('/').filter(Boolean);
       const adminToken = pathParts.length >= 2 ? pathParts[1] : '';
       $('#navHubLink').href = `/user/${adminToken}/hub`;
@@ -472,7 +713,13 @@
       const serverQuotaDialog = $('#server-quota-dialog');
       const passwordDialog = $('#password-dialog');
       const editForm = $('#edit-form');
-      const state = { users: [], editing: null, deleting: null, busy: false, signature: '', loading: false, authenticated: false, authMode: 'login', webAdmin: '' };
+      const state = {
+        users: [], editing: null, deleting: null, busy: false, signature: '',
+        loading: false, authenticated: false, authMode: 'login', webAdmin: '',
+        speedHistory: new Array(60).fill(0),
+        dailyTraffic: null,
+        dailyTarget: '__all__',
+      };
       let toastTimer;
 
       const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -488,12 +735,136 @@
         if (bytes < 1024) return `${Math.round(bytes)} B/s`;
         return `${formatBytes(bytes)}/s`;
       };
+      const formatUptime = sec => {
+        sec = Number(sec || 0);
+        if (sec <= 0) return '';
+        const d = Math.floor(sec / 86400);
+        const h = Math.floor((sec % 86400) / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        if (d > 0) return `${d}天${h}时`;
+        if (h > 0) return `${h}时${m}分`;
+        return `${m}分`;
+      };
       function toast(message, error = false) {
         const element = $('#toast'); element.textContent = message; element.className = `toast show${error ? ' error' : ''}`;
         clearTimeout(toastTimer); toastTimer = setTimeout(() => element.className = 'toast', 2600);
       }
       function setError(message = '') { const panel = $('#error-panel'); panel.textContent = message; panel.style.display = message ? 'block' : 'none'; }
       function setAuthError(message = '') { const panel = $('#auth-error'); panel.textContent = message; panel.style.display = message ? 'block' : 'none'; }
+
+      // Render 60s Live Speed Waveform SVG
+      function renderWaveform() {
+        const svg = $('#wave-svg');
+        const arr = state.speedHistory;
+        const peak = Math.max(1024, ...arr);
+        $('#speed-peak').textContent = `60秒峰值 ${formatSpeed(Math.max(...arr))}`;
+        const W = 360, H = 100, padTop = 8, padBot = 4;
+        const pts = arr.map((v, i) => {
+          const x = (i / (arr.length - 1)) * W;
+          const y = H - padBot - (v / peak) * (H - padTop - padBot);
+          return [x.toFixed(1), y.toFixed(1)];
+        });
+        const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
+        const areaPath = `${linePath} L${W},${H} L0,${H} Z`;
+        svg.innerHTML = `
+          <defs>
+            <linearGradient id="waveGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.42"/>
+              <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02"/>
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="${H * 0.25}" x2="${W}" y2="${H * 0.25}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.7"/>
+          <line x1="0" y1="${H * 0.6}" x2="${W}" y2="${H * 0.6}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.7"/>
+          <path d="${areaPath}" fill="url(#waveGrad)"/>
+          <path d="${linePath}" fill="none" stroke="#3b82f6" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        `;
+      }
+
+      // Render 30-day Traffic Bar Chart SVG
+      function renderDailyBars() {
+        const dt = state.dailyTraffic;
+        const svg = $('#bar-svg');
+        const tip = $('#bar-tooltip');
+        if (!dt || !dt.days) return;
+        const series = state.dailyTarget === '__all__' ? dt.all : (dt.by_user[state.dailyTarget] || dt.all);
+        const total30 = series.reduce((a, b) => a + b.total, 0);
+        $('#daily-summary').textContent = `30 天累计 ${formatBytes(total30)}`;
+        const maxVal = Math.max(1024, ...series.map(s => s.total));
+        const W = 360, H = 100, padTop = 8, padBot = 16;
+        const n = series.length;
+        const step = W / n;
+        const barW = Math.max(4, step - 3.2);
+        let html = `<line x1="0" y1="${H - padBot}" x2="${W}" y2="${H - padBot}" stroke="var(--border)" stroke-width="0.8"/>`;
+        series.forEach((s, i) => {
+          const x = i * step + (step - barW) / 2;
+          const bh = s.total > 0 ? Math.max(3, (s.total / maxVal) * (H - padTop - padBot)) : 2;
+          const y = H - padBot - bh;
+          const fill = s.total > 0 ? (i === n - 1 ? '#06b6d4' : '#3b82f6') : 'var(--track-bg)';
+          html += `<rect data-idx="${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${fill}" style="cursor:pointer"/>`;
+          if (i === 0 || i === 14 || i === n - 1) {
+            const anchor = i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle');
+            const lx = i === 0 ? 0 : (i === n - 1 ? W : x + barW / 2);
+            html += `<text x="${lx.toFixed(1)}" y="${H - 3}" fill="var(--muted)" font-size="8.5" text-anchor="${anchor}">${dt.labels[i]}</text>`;
+          }
+        });
+        svg.innerHTML = html;
+        svg.querySelectorAll('rect[data-idx]').forEach(rect => {
+          rect.onmouseenter = (ev) => {
+            const idx = parseInt(rect.dataset.idx, 10);
+            const s = series[idx];
+            tip.innerHTML = `<strong>${dt.days[idx]}</strong><br>总计：${formatBytes(s.total)}<br>上传：${formatBytes(s.up)} · 下载：${formatBytes(s.down)}`;
+            tip.style.display = 'block';
+            const boxRect = $('#bar-box').getBoundingClientRect();
+            const left = Math.min(boxRect.width - 170, Math.max(4, ev.clientX - boxRect.left - 60));
+            tip.style.left = `${left}px`;
+            tip.style.top = '0px';
+          };
+          rect.onmouseleave = () => { tip.style.display = 'none'; };
+        });
+      }
+
+      $('#daily-user-filter').onchange = (ev) => {
+        state.dailyTarget = ev.target.value;
+        renderDailyBars();
+      };
+
+      function renderStackPill(user) {
+        const s = user.net_stack || 'idle';
+        const lastMap = { ipv6: 'IPv6', ipv4: 'IPv4', dual: '双栈 v4+v6' };
+        if (s === 'ipv6') return `<span class="pill v6" title="最近 60 秒纯 IPv6 接入">IPv6</span>`;
+        if (s === 'ipv4') return `<span class="pill v4" title="最近 60 秒纯 IPv4 接入">IPv4</span>`;
+        if (s === 'dual') return `<span class="pill dual" title="最近 60 秒 IPv4+IPv6 双栈接入">双栈 v4+v6</span>`;
+        const hint = user.last_net_stack ? `上次活跃：${lastMap[user.last_net_stack] || user.last_net_stack}` : '最近 60 秒无流量';
+        return `<span class="pill idle" title="${escapeHtml(hint)}">空闲</span>`;
+      }
+
+      async function loadHealth() {
+        if (!state.authenticated) return;
+        try {
+          const h = await request('/system/health');
+          const pill = $('#sb-health-pill');
+          if (h.sing_box_active) {
+            const up = formatUptime(h.sing_box_uptime_seconds);
+            pill.className = 'health-pill ok';
+            pill.textContent = up ? `● sing-box 运行中 · ${up}` : '● sing-box 运行中';
+          } else {
+            pill.className = 'health-pill bad';
+            pill.textContent = '○ sing-box 未运行';
+          }
+          const setBar = (id, pct) => {
+            const el = $(id);
+            el.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+            el.className = `bar ${pct >= 90 ? 'over' : (pct >= 75 ? 'warning' : '')}`;
+          };
+          $('#health-cpu-text').textContent = `${h.cpu_percent.toFixed(1)}%`;
+          setBar('#health-cpu-bar', h.cpu_percent);
+          $('#health-mem-text').textContent = `${formatBytes(h.mem_used_bytes)} / ${formatBytes(h.mem_total_bytes)} (${h.mem_percent.toFixed(1)}%)`;
+          setBar('#health-mem-bar', h.mem_percent);
+          $('#health-disk-text').textContent = `${formatBytes(h.disk_used_bytes)} / ${formatBytes(h.disk_total_bytes)} (${h.disk_percent.toFixed(1)}%)`;
+          setBar('#health-disk-bar', h.disk_percent);
+        } catch (_) {}
+      }
+
       function showAuthGate(mode, suggestedUsername = '') {
         state.authenticated = false;
         state.authMode = mode;
@@ -543,13 +914,14 @@
       }
       function fillRow(row, user) {
         const quota = quotaParts(user);
+        row.querySelector('[data-field="stack"]').innerHTML = renderStackPill(user);
         row.querySelector('[data-field="speed"]').textContent = formatSpeed(user.speed_bps);
         row.querySelector('[data-field="upload"]').textContent = formatBytes(user.upload_bytes);
         row.querySelector('[data-field="download"]').textContent = formatBytes(user.download_bytes);
         row.querySelector('[data-field="used"]').textContent = formatBytes(user.used_bytes);
         row.querySelector('[data-field="used-display"]').textContent = formatBytes(quota.displayUsed);
         row.querySelector('[data-field="total-display"]').textContent = formatBytes(quota.displayTotal);
-        row.querySelector('[data-field="remaining"]').textContent = `${user.uses_server_quota ? '共享服务器月流量 · 服务器可用' : '个人限额 · 可用'} ${formatBytes(user.display_remaining_bytes)}`;
+        row.querySelector('[data-field="remaining"]').textContent = `${user.uses_server_quota ? '共享服务器月流量 · 可用' : '个人限额 · 可用'} ${formatBytes(user.display_remaining_bytes)}`;
         const bar = row.querySelector('[data-field="bar"]');
         bar.style.width = `${quota.percent}%`;
         bar.className = `bar ${quota.level}`;
@@ -560,6 +932,38 @@
         if (data.web_admin) state.webAdmin = data.web_admin;
         $('#admin-name').textContent = `管理员 ${data.web_admin || data.admin}`;
         $('#live-speed').textContent = formatSpeed(data.totals.speed_bps);
+        state.speedHistory.push(Number(data.totals.speed_bps || 0));
+        if (state.speedHistory.length > 60) state.speedHistory.shift();
+        renderWaveform();
+
+        // Update 30-day bar chart + user selector
+        if (data.daily_traffic) {
+          state.dailyTraffic = data.daily_traffic;
+          const sel = $('#daily-user-filter');
+          const curVal = sel.value;
+          const opts = ['<option value="__all__">全服总计</option>'].concat(
+            state.users.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)}</option>`)
+          ).join('');
+          if (sel.dataset.sig !== opts) {
+            sel.innerHTML = opts;
+            sel.dataset.sig = opts;
+            sel.value = state.users.some(u => u.username === curVal) ? curVal : '__all__';
+            state.dailyTarget = sel.value;
+          }
+          renderDailyBars();
+        }
+
+        // Update server monthly quota ring
+        const qTotal = Number(data.server_monthly_quota_bytes || 0);
+        const qUsed = Number(data.totals.used_bytes || 0);
+        const qPct = qTotal > 0 ? Math.min(100, (qUsed / qTotal) * 100) : 0;
+        const ringCircum = 251.33;
+        const ringFg = $('#quota-ring-fg');
+        ringFg.setAttribute('stroke-dashoffset', (ringCircum * (1 - qPct / 100)).toFixed(2));
+        ringFg.setAttribute('stroke', qPct >= 90 ? 'var(--danger)' : (qPct >= 75 ? 'var(--warn)' : 'var(--primary)'));
+        $('#quota-ring-pct').textContent = `${qPct.toFixed(1)}%`;
+        $('#days-reset-pill').textContent = `剩余 ${data.days_until_reset || 1} 天重置`;
+
         $('#user-count').textContent = data.totals.user_count;
         $('#server-quota').textContent = formatBytes(data.server_monthly_quota_bytes);
         $('#server-remaining').textContent = formatBytes(data.server_monthly_remaining_bytes);
@@ -569,10 +973,11 @@
         $('#total-used').textContent = formatBytes(data.totals.used_bytes);
         $('#updated').textContent = `更新于 ${new Date(data.refreshed_at).toLocaleTimeString()}`;
         $('#page-path').textContent = location.pathname.replace(/[a-f0-9]{64}/, token => `${token.slice(0,6)}…${token.slice(-6)}`);
+
         const signature = state.users.map(user => [user.username, user.enabled ? 1 : 0, user.is_admin ? 1 : 0, user.hysteria2_port, user.tuic_port || '', user.uses_server_quota ? 1 : 0].join(':')).join('|');
         if (!state.users.length) {
           state.signature = signature;
-          usersBody.innerHTML = '<tr><td colspan="9" class="empty">暂无用户</td></tr>';
+          usersBody.innerHTML = '<tr><td colspan="10" class="empty">暂无用户</td></tr>';
           return;
         }
         if (signature !== state.signature) {
@@ -582,6 +987,7 @@
             return `<tr data-username="${escapeHtml(user.username)}">
               <td><div class="user-cell"><div class="avatar">${escapeHtml(user.username.slice(0,1).toUpperCase())}</div><div><div class="username">${escapeHtml(user.username)}</div><div class="role">${user.is_admin ? '管理员' : '普通用户'}</div></div></div></td>
               <td><span class="status ${user.enabled ? '' : 'disabled'}">${user.enabled ? '● 启用' : '○ 停用'}</span></td>
+              <td data-field="stack"></td>
               <td class="number" data-field="speed">—</td>
               <td><div class="protocols">${ports.map(port => `<span class="protocol">${escapeHtml(port)}</span>`).join('')}</div></td>
               <td class="number" data-field="upload"></td><td class="number" data-field="download"></td><td class="number" data-field="used"></td>
@@ -608,16 +1014,10 @@
       async function checkAuth() {
         try {
           const status = await request('/auth/status');
-          if (!status.configured) {
-            showAuthGate('setup', status.suggested_username || 'admin');
-            return;
-          }
-          if (!status.authenticated) {
-            showAuthGate('login');
-            return;
-          }
+          if (!status.configured) { showAuthGate('setup', status.suggested_username || 'admin'); return; }
+          if (!status.authenticated) { showAuthGate('login'); return; }
           showDashboard(status.username || '');
-          await load();
+          await Promise.all([load(), loadHealth()]);
         } catch (error) {
           showAuthGate('login');
           setAuthError(error.message);
@@ -646,86 +1046,49 @@
           catch (_) {}
         }
         const area = document.createElement('textarea');
-        area.value = user.subscription;
-        area.setAttribute('readonly', '');
-        area.style.position = 'fixed';
-        area.style.top = '-9999px';
-        document.body.append(area);
-        area.focus();
-        area.select();
-        document.execCommand('copy');
-        area.remove();
+        area.value = user.subscription; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.top = '-9999px';
+        document.body.append(area); area.focus(); area.select(); document.execCommand('copy'); area.remove();
         toast(`${user.username} 的订阅地址已复制`);
       }
       $('#add-user').addEventListener('click', openCreate);
       $('#server-quota-button').addEventListener('click', () => { $('#server-quota-input').value = state.serverQuotaTb || 4; serverQuotaDialog.showModal(); $('#server-quota-input').focus(); });
       $('#change-password-button').addEventListener('click', () => {
-        $('#pw-current').value = '';
-        $('#pw-username').value = state.webAdmin || 'admin';
-        $('#pw-new').value = '';
-        $('#pw-confirm').value = '';
-        passwordDialog.showModal();
-        $('#pw-current').focus();
+        $('#pw-current').value = ''; $('#pw-username').value = state.webAdmin || 'admin'; $('#pw-new').value = ''; $('#pw-confirm').value = '';
+        passwordDialog.showModal(); $('#pw-current').focus();
       });
       $('#logout-button').addEventListener('click', async () => {
         try { await request('/auth/logout', { method: 'POST' }); } catch (_) {}
-        toast('已退出登录');
-        await checkAuth();
+        toast('已退出登录'); await checkAuth();
       });
       authForm.addEventListener('submit', async event => {
-        event.preventDefault();
-        setAuthError();
-        const username = $('#auth-username').value.trim();
-        const password = $('#auth-password').value;
-        const confirmPassword = $('#auth-confirm').value;
-        if (state.authMode === 'setup' && password !== confirmPassword) {
-          setAuthError('两次输入的密码不一致。');
-          return;
-        }
-        const submitBtn = $('#auth-submit');
-        submitBtn.disabled = true;
+        event.preventDefault(); setAuthError();
+        const username = $('#auth-username').value.trim(), password = $('#auth-password').value, confirmPassword = $('#auth-confirm').value;
+        if (state.authMode === 'setup' && password !== confirmPassword) { setAuthError('两次输入的密码不一致。'); return; }
+        const submitBtn = $('#auth-submit'); submitBtn.disabled = true;
         try {
           if (state.authMode === 'setup') {
             const res = await request('/auth/setup', { method: 'POST', body: JSON.stringify({ username, password, confirm_password: confirmPassword }) });
-            showDashboard(res.username || username);
-            toast('管理员密码已设置');
-            await load();
+            showDashboard(res.username || username); toast('管理员密码已设置'); await Promise.all([load(), loadHealth()]);
           } else {
             const res = await request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
-            showDashboard(res.username || username);
-            toast('登录成功');
-            await load();
+            showDashboard(res.username || username); toast('登录成功'); await Promise.all([load(), loadHealth()]);
           }
-        } catch (error) {
-          setAuthError(error.message);
-        } finally {
-          submitBtn.disabled = false;
-        }
+        } catch (error) { setAuthError(error.message); }
+        finally { submitBtn.disabled = false; }
       });
       $('#password-form').addEventListener('submit', async event => {
         event.preventDefault();
-        const currentPassword = $('#pw-current').value;
-        const username = $('#pw-username').value.trim();
-        const newPassword = $('#pw-new').value;
-        const confirmPassword = $('#pw-confirm').value;
+        const currentPassword = $('#pw-current').value, username = $('#pw-username').value.trim(), newPassword = $('#pw-new').value, confirmPassword = $('#pw-confirm').value;
         if (newPassword !== confirmPassword) { toast('两次输入的新密码不一致', true); return; }
-        if (state.busy) return;
-        state.busy = true;
+        if (state.busy) return; state.busy = true;
         try {
-          const res = await request('/auth/password', {
-            method: 'POST',
-            body: JSON.stringify({ current_password: currentPassword, username, new_password: newPassword, confirm_password: confirmPassword }),
-          });
+          const res = await request('/auth/password', { method: 'POST', body: JSON.stringify({ current_password: currentPassword, username, new_password: newPassword, confirm_password: confirmPassword }) });
           if (res.username) state.webAdmin = res.username;
-          passwordDialog.close();
-          toast('管理员账号与密码已更新');
-          await load();
+          passwordDialog.close(); toast('管理员账号与密码已更新'); await load();
         } catch (error) {
           if (error.status === 401 && error.message.includes('登录')) { passwordDialog.close(); await checkAuth(); }
           toast(error.message, true);
-        } finally {
-          state.busy = false;
-        }
+        } finally { state.busy = false; }
       });
       document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $(`#${button.dataset.close}`).close()));
       editForm.addEventListener('submit', async event => {
@@ -746,7 +1109,9 @@
         if (button.dataset.action === 'delete') { state.deleting = user.username; $('#delete-copy').textContent = `删除 ${user.username} 后，其订阅地址和双协议凭据将立即失效，此操作不可撤销。`; deleteDialog.showModal(); }
       });
       $('#delete-confirm').addEventListener('click', async () => { if (await mutate(`/users/${encodeURIComponent(state.deleting)}`, 'DELETE', undefined, `用户 ${state.deleting} 已删除`)) deleteDialog.close(); });
-      checkAuth(); setInterval(() => { if (state.authenticated && !state.busy && !editDialog.open && !deleteDialog.open && !serverQuotaDialog.open && !passwordDialog.open) load(false); }, 1000);
+      checkAuth();
+      setInterval(() => { if (state.authenticated && !state.busy && !editDialog.open && !deleteDialog.open && !serverQuotaDialog.open && !passwordDialog.open) load(false); }, 1000);
+      setInterval(() => { if (state.authenticated) loadHealth(); }, 5000);
     })();
   </script>
 </body>

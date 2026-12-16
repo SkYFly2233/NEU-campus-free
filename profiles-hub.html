@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="auto">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,26 +7,111 @@
 <style>
   :root {
     --bg: #181a23;
+    --rail: #1a1c27;
     --sidebar: #1e202c;
     --surface: #232635;
     --card: #1f2230;
     --card-hover: #282c3e;
+    --input-bg: #151720;
+    --th-bg: rgba(0,0,0,.22);
+    --toast-bg: #272b3b;
+    --active-card-bg: linear-gradient(135deg, rgba(37,99,235,.22), rgba(30,32,44,.95));
     --border: #2e3347;
     --border-light: #3a4058;
     --text: #e6ebf5;
     --muted: #8b94ab;
+    --nav-text: #c5cde0;
     --primary: #2563eb;
+    --primary-text: #93c5fd;
     --primary-bg: rgba(37, 99, 235, 0.18);
     --primary-border: rgba(59, 130, 246, 0.45);
     --green: #22c55e;
+    --green-text: #86efac;
     --green-bg: rgba(34, 197, 94, 0.15);
     --amber: #f59e0b;
+    --amber-text: #fcd34d;
     --amber-bg: rgba(245, 158, 11, 0.16);
     --red: #ef4444;
+    --red-text: #fca5a5;
     --red-bg: rgba(239, 68, 68, 0.16);
     --purple: #a78bfa;
+    --purple-text: #c4b5fd;
     --purple-bg: rgba(167, 139, 250, 0.15);
+    --scroll-track: #161822;
+    --scroll-thumb: #3d4460;
     --radius: 10px;
+  }
+  html[data-theme="light"] {
+    --bg: #f1f5f9;
+    --rail: #ffffff;
+    --sidebar: #f8fafc;
+    --surface: #ffffff;
+    --card: #f8fafc;
+    --card-hover: #eef2f7;
+    --input-bg: #ffffff;
+    --th-bg: #f1f5f9;
+    --toast-bg: #ffffff;
+    --active-card-bg: linear-gradient(135deg, rgba(37,99,235,.14), rgba(239,246,255,.95));
+    --border: #dce3ee;
+    --border-light: #cbd5e1;
+    --text: #0f172a;
+    --muted: #64748b;
+    --nav-text: #334155;
+    --primary: #2563eb;
+    --primary-text: #1d4ed8;
+    --primary-bg: rgba(37, 99, 235, 0.10);
+    --primary-border: rgba(37, 99, 235, 0.35);
+    --green: #16a34a;
+    --green-text: #15803d;
+    --green-bg: rgba(22, 163, 74, 0.12);
+    --amber: #d97706;
+    --amber-text: #b45309;
+    --amber-bg: rgba(217, 119, 6, 0.12);
+    --red: #dc2626;
+    --red-text: #b91c1c;
+    --red-bg: rgba(220, 38, 38, 0.10);
+    --purple: #7c3aed;
+    --purple-text: #6d28d9;
+    --purple-bg: rgba(124, 58, 237, 0.10);
+    --scroll-track: #e2e8f0;
+    --scroll-thumb: #94a3b8;
+  }
+  @media (prefers-color-scheme: light) {
+    html[data-theme="auto"] {
+      --bg: #f1f5f9;
+      --rail: #ffffff;
+      --sidebar: #f8fafc;
+      --surface: #ffffff;
+      --card: #f8fafc;
+      --card-hover: #eef2f7;
+      --input-bg: #ffffff;
+      --th-bg: #f1f5f9;
+      --toast-bg: #ffffff;
+      --active-card-bg: linear-gradient(135deg, rgba(37,99,235,.14), rgba(239,246,255,.95));
+      --border: #dce3ee;
+      --border-light: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --nav-text: #334155;
+      --primary: #2563eb;
+      --primary-text: #1d4ed8;
+      --primary-bg: rgba(37, 99, 235, 0.10);
+      --primary-border: rgba(37, 99, 235, 0.35);
+      --green: #16a34a;
+      --green-text: #15803d;
+      --green-bg: rgba(22, 163, 74, 0.12);
+      --amber: #d97706;
+      --amber-text: #b45309;
+      --amber-bg: rgba(217, 119, 6, 0.12);
+      --red: #dc2626;
+      --red-text: #b91c1c;
+      --red-bg: rgba(220, 38, 38, 0.10);
+      --purple: #7c3aed;
+      --purple-text: #6d28d9;
+      --purple-bg: rgba(124, 58, 237, 0.10);
+      --scroll-track: #e2e8f0;
+      --scroll-thumb: #94a3b8;
+    }
   }
   * { box-sizing: border-box; }
   html, body {
@@ -45,10 +130,10 @@
   button:disabled { opacity: .55; cursor: not-allowed; }
   button.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 500; }
   button.primary:hover:not(:disabled) { background: #1d4ed8; }
-  button.danger { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.1); }
+  button.danger { color: var(--red-text); border-color: rgba(239,68,68,.35); background: var(--red-bg); }
   button.danger:hover:not(:disabled) { background: rgba(239,68,68,.22); }
   input, select {
-    font: inherit; color: var(--text); background: #151720;
+    font: inherit; color: var(--text); background: var(--input-bg);
     border: 1px solid var(--border); border-radius: 7px;
     padding: 7px 10px; outline: none; width: 100%;
   }
@@ -58,7 +143,7 @@
 
   /* Far-left Collapsible Navigation Rail */
   .nav-rail {
-    width: 176px; flex-shrink: 0; background: #1a1c27;
+    width: 176px; flex-shrink: 0; background: var(--rail);
     border-right: 1px solid var(--border);
     display: flex; flex-direction: column;
     transition: width .2s ease; overflow: hidden; user-select: none;
@@ -82,10 +167,10 @@
   .rail-menu { flex: 1; padding: 12px 8px; display: flex; flex-direction: column; gap: 6px; }
   .rail-item {
     display: flex; align-items: center; gap: 11px; padding: 10px 12px;
-    border-radius: 8px; color: #c5cde0; font-size: 13.5px; font-weight: 500;
+    border-radius: 8px; color: var(--nav-text); font-size: 13.5px; font-weight: 500;
     white-space: nowrap; transition: background .15s ease, color .15s ease; text-decoration: none;
   }
-  .rail-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .rail-item:hover { background: var(--card-hover); color: var(--text); }
   .rail-item.active {
     background: linear-gradient(90deg, #1d4ed8, #2563eb); color: #fff;
     box-shadow: 0 4px 12px rgba(37,99,235,.32);
@@ -96,10 +181,10 @@
     width: 18px; height: 18px; stroke: currentColor; fill: none;
     stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
   }
-  .rail-footer { padding: 10px 8px; border-top: 1px solid var(--border); }
+  .rail-footer { padding: 10px 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
   .rail-toggle {
     width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
-    padding: 8px 10px; background: rgba(255,255,255,.04); border: 1px solid var(--border);
+    padding: 8px 10px; background: var(--card); border: 1px solid var(--border);
     border-radius: 8px; color: var(--muted); font-size: 12.5px;
   }
   .rail-toggle:hover { color: var(--text); background: var(--card-hover); }
@@ -107,7 +192,7 @@
     width: 16px; height: 16px; stroke: currentColor; fill: none;
     stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease;
   }
-  .nav-rail.collapsed .rail-toggle svg { transform: rotate(180deg); }
+  .nav-rail.collapsed .rail-toggle.collapse-btn svg { transform: rotate(180deg); }
 
   /* Middle Column: Profiles List */
   .sidebar {
@@ -135,10 +220,10 @@
   .yaml-pre::-webkit-scrollbar { width: 9px; height: 9px; }
   .prof-list::-webkit-scrollbar-track,
   .right-scroll::-webkit-scrollbar-track,
-  .yaml-pre::-webkit-scrollbar-track { background: #161822; }
+  .yaml-pre::-webkit-scrollbar-track { background: var(--scroll-track); }
   .prof-list::-webkit-scrollbar-thumb,
   .right-scroll::-webkit-scrollbar-thumb,
-  .yaml-pre::-webkit-scrollbar-thumb { background: #3d4460; border-radius: 999px; border: 2px solid #161822; }
+  .yaml-pre::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; border: 2px solid var(--scroll-track); }
 
   .prof-item {
     background: var(--card); border: 1px solid var(--border);
@@ -148,7 +233,7 @@
   .prof-item:hover { border-color: var(--border-light); background: var(--card-hover); }
   .prof-item.active {
     border-color: var(--primary-border);
-    background: linear-gradient(135deg, rgba(37,99,235,.22), rgba(30,32,44,.95));
+    background: var(--active-card-bg);
   }
   .prof-item.disabled { opacity: .55; }
   .prof-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -161,10 +246,10 @@
     font-size: 11px; padding: 1px 7px; border-radius: 5px;
     border: 1px solid var(--border); color: var(--muted); flex-shrink: 0;
   }
-  .badge.blue { color: #93c5fd; background: var(--primary-bg); border-color: var(--primary-border); }
-  .badge.green { color: #86efac; background: var(--green-bg); border-color: rgba(34,197,94,.35); }
-  .badge.amber { color: #fcd34d; background: var(--amber-bg); border-color: rgba(245,158,11,.35); }
-  .badge.purple { color: #c4b5fd; background: var(--purple-bg); border-color: rgba(167,139,250,.35); }
+  .badge.blue { color: var(--primary-text); background: var(--primary-bg); border-color: var(--primary-border); }
+  .badge.green { color: var(--green-text); background: var(--green-bg); border-color: rgba(34,197,94,.35); }
+  .badge.amber { color: var(--amber-text); background: var(--amber-bg); border-color: rgba(245,158,11,.35); }
+  .badge.purple { color: var(--purple-text); background: var(--purple-bg); border-color: rgba(167,139,250,.35); }
 
   .switch { position: relative; display: inline-block; width: 34px; height: 19px; flex-shrink: 0; }
   .switch input { opacity: 0; width: 0; height: 0; }
@@ -205,8 +290,8 @@
   }
   .sub-url-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .url-box {
-    flex: 1; min-width: 240px; background: #141620; border: 1px solid var(--primary-border);
-    border-radius: 7px; padding: 8px 11px; color: #93c5fd;
+    flex: 1; min-width: 240px; background: var(--input-bg); border: 1px solid var(--primary-border);
+    border-radius: 7px; padding: 8px 11px; color: var(--primary-text);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 12.5px; word-break: break-all;
   }
@@ -228,15 +313,15 @@
     user-select: none;
   }
   .src-chip input { width: auto; margin: 0; }
-  .src-chip.checked { border-color: var(--primary-border); background: var(--primary-bg); color: #dbeafe; }
+  .src-chip.checked { border-color: var(--primary-border); background: var(--primary-bg); color: var(--primary-text); }
 
   .table-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
   table { width: 100%; border-collapse: collapse; }
   th, td {
-    padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.05);
+    padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border);
     font-size: 12.5px; vertical-align: middle;
   }
-  th { background: rgba(0,0,0,.22); color: var(--muted); font-weight: 600; font-size: 11.5px; }
+  th { background: var(--th-bg); color: var(--muted); font-weight: 600; font-size: 11.5px; }
   tr:last-child td { border-bottom: none; }
   .bind-sel { padding: 5px 8px; font-size: 12.5px; }
   .bind-inline { display: flex; gap: 6px; align-items: center; }
@@ -244,7 +329,7 @@
   .empty-state { padding: 36px 14px; text-align: center; color: var(--muted); font-size: 13px; }
   .toast {
     position: fixed; right: 18px; bottom: 18px; z-index: 90;
-    background: #272b3b; border: 1px solid var(--border-light); color: var(--text);
+    background: var(--toast-bg); border: 1px solid var(--border-light); color: var(--text);
     padding: 10px 14px; border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.45);
     font-size: 13px; display: none; max-width: 380px;
   }
@@ -329,7 +414,11 @@
     </div>
 
     <div class="rail-footer">
-      <button type="button" class="rail-toggle" id="railToggleBtn" title="收起/展开侧边栏">
+      <button type="button" class="rail-toggle" id="themeToggleBtn" title="切换主题（跟随系统 / 深色 / 浅色）">
+        <span id="themeIcon">🌓</span>
+        <span class="rail-label" id="themeLabel">跟随系统</span>
+      </button>
+      <button type="button" class="rail-toggle collapse-btn" id="railToggleBtn" title="收起/展开侧边栏">
         <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
         <span class="rail-label">收起菜单</span>
       </button>
@@ -457,6 +546,27 @@
   document.getElementById("navRulesLink").href = `/user/${token}/rules`;
   document.getElementById("navProfilesLink").href = `/user/${token}/profiles`;
   document.getElementById("backPageLink").href = `/user/${token}/page`;
+
+  // Theme toggle (shared across all 4 consoles)
+  const THEME_KEY = "neu_verge_theme";
+  const THEME_ORDER = ["auto", "dark", "light"];
+  const THEME_META = {
+    auto:  { icon: "🌓", label: "跟随系统" },
+    dark:  { icon: "🌙", label: "深色模式" },
+    light: { icon: "☀️", label: "浅色模式" },
+  };
+  function applyTheme(mode) {
+    const valid = THEME_ORDER.includes(mode) ? mode : "auto";
+    document.documentElement.setAttribute("data-theme", valid);
+    document.getElementById("themeIcon").textContent = THEME_META[valid].icon;
+    document.getElementById("themeLabel").textContent = THEME_META[valid].label;
+    try { localStorage.setItem(THEME_KEY, valid); } catch (_) {}
+  }
+  applyTheme(localStorage.getItem(THEME_KEY) || "auto");
+  document.getElementById("themeToggleBtn").onclick = () => {
+    const cur = document.documentElement.getAttribute("data-theme") || "auto";
+    applyTheme(THEME_ORDER[(THEME_ORDER.indexOf(cur) + 1) % THEME_ORDER.length]);
+  };
 
   const navRailEl = document.getElementById("navRail");
   const RAIL_STORAGE_KEY = "neu_verge_rail_collapsed";
