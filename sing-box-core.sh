@@ -832,6 +832,18 @@ install_multi_user_manager() {
     chmod 600 "${WORK_DIR}/users/subscription-base-url"
   fi
   # 优先从引导脚本预下载目录（SB_ASSET_DIR）安装，缺失时自动回退到远程仓库下载。
+  # 确保 PyYAML 可用，以便聚合订阅准确解析多行 Clash YAML 并输出规范 YAML
+  if ! python3 -c "import yaml" >/dev/null 2>&1; then
+    if command -v apt-get >/dev/null 2>&1; then
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-yaml >/dev/null 2>&1 || true
+    elif command -v dnf >/dev/null 2>&1; then
+      dnf install -y -q python3-pyyaml >/dev/null 2>&1 || true
+    elif command -v yum >/dev/null 2>&1; then
+      yum install -y -q python3-pyyaml >/dev/null 2>&1 || true
+    elif command -v apk >/dev/null 2>&1; then
+      apk add --no-cache py3-yaml >/dev/null 2>&1 || true
+    fi
+  fi
   install_repo_asset "sb-user.py" "${WORK_DIR}/sb-user.py" || return 1
   install_repo_asset "sub_hub.py" "${WORK_DIR}/sub_hub.py" || return 1
   install_repo_asset "admin-page.html" "${WORK_DIR}/admin-page.html" || return 1

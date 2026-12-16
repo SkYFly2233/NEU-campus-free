@@ -1024,7 +1024,11 @@ def cmd_add(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
     print(f"额度：{'不限量' if row['quota_bytes'] == 0 else fmt_gb(row['quota_bytes'])}")
     print(f"订阅：{user_link(row)}")
     if row["is_admin"]:
-        print(f"管理网页：{admin_page_link(row)}")
+        base_admin = f"{subscription_base_url()}/user/{row['token']}"
+        print(f"管理网页：{base_admin}/page")
+        print(f"订阅节点台：{base_admin}/hub")
+        print(f"规则控制台：{base_admin}/rules")
+        print(f"聚合订阅台：{base_admin}/profiles")
 
 
 def print_user(row: sqlite3.Row, *, include_secret: bool = False) -> None:
@@ -1555,8 +1559,31 @@ DEFAULT_RULE_GROUPS = (
 )
 
 
-DEFAULT_CAMPUS_DIRECT_URL = (
-    "https://raw.githubusercontent.com/SkYFly2233/NEU-campus-free/main/rules/school.list"
+DEFAULT_GROUP_RULE_URLS = (
+    (
+        "direct-manual",
+        "NEU 校内直连 (school.list)",
+        "https://raw.githubusercontent.com/SkYFly2233/NEU-campus-free/main/rules/school.list",
+        "text",
+    ),
+    (
+        "direct-after-reject",
+        "direct.list",
+        "https://raw.githubusercontent.com/SkYFly2233/NEU-campus-free/main/rules/direct.list",
+        "text",
+    ),
+    (
+        "specific-proxy",
+        "sub2.list",
+        "https://raw.githubusercontent.com/SkYFly2233/NEU-campus-free/main/rules/sub2.list",
+        "text",
+    ),
+    (
+        "default-proxy",
+        "sub1.list",
+        "https://raw.githubusercontent.com/SkYFly2233/NEU-campus-free/main/rules/sub1.list",
+        "text",
+    ),
 )
 
 
@@ -1676,24 +1703,28 @@ def ensure_default_rule_groups(conn: sqlite3.Connection) -> None:
            WHERE slug='direct-manual' AND name='必须走直连'""",
         (stamp,),
     )
-    # Seed default direct.yaml subscription link once for '校内网站'
+    # Seed the 4 public GitHub default rule subscription links once (users can freely delete/disable them)
     seeded_flag = conn.execute(
-        "SELECT 1 FROM meta WHERE key='campus_direct_url_seeded'"
+        "SELECT 1 FROM meta WHERE key='default_rule_urls_v2_seeded'"
     ).fetchone()
     if seeded_flag is None:
-        row = conn.execute(
-            "SELECT id FROM rule_groups WHERE slug='direct-manual'"
-        ).fetchone()
-        if row is not None:
-            conn.execute(
-                """INSERT OR IGNORE INTO rule_group_urls
-                   (group_id, name, url, format, enabled, created_at)
-                   VALUES (?, ?, ?, 'text', 1, ?)""",
-                (int(row["id"]), "NEU 校内直连 (school.list)", DEFAULT_CAMPUS_DIRECT_URL, stamp),
-            )
-            conn.execute(
-                "INSERT OR IGNORE INTO meta(key, value) VALUES ('campus_direct_url_seeded', '1')"
-            )
+        for slug, link_name, link_url, link_fmt in DEFAULT_GROUP_RULE_URLS:
+            row = conn.execute(
+                "SELECT id FROM rule_groups WHERE slug=?", (slug,)
+            ).fetchone()
+            if row is not None:
+                conn.execute(
+                    """INSERT OR IGNORE INTO rule_group_urls
+                       (group_id, name, url, format, enabled, created_at)
+                       VALUES (?, ?, ?, ?, 1, ?)""",
+                    (int(row["id"]), link_name, link_url, link_fmt, stamp),
+                )
+        conn.execute(
+            "INSERT OR IGNORE INTO meta(key, value) VALUES ('default_rule_urls_v2_seeded', '1')"
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO meta(key, value) VALUES ('campus_direct_url_seeded', '1')"
+        )
 
 
 def parse_rule_line(raw: str) -> tuple[str, str, str] | None:
