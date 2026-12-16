@@ -78,14 +78,12 @@ PROCESS-NAME,com.MobileTicket
 PROCESS-NAME,com.autonavi.minimap
 PROCESS-NAME,com.baidu.BaiduMap
 PROCESS-NAME,com.umetrip.android.msky.app
-PROCESS-NAME,com.sankuai.meituan
-PROCESS-NAME,com.dianping.v1
 PROCESS-NAME,com.cainiao.wireless
 PROCESS-NAME,com.greenpoint.android.mc10086.activity
 PROCESS-NAME,com.sinovatech.unicom.ui
 PROCESS-NAME,com.ct.client
 
-# 国内购物与技术社区（开代理易触发风控/比价或登录异常）
+# 国内购物、本地生活与技术社区（开代理易触发风控/比价/定位或登录异常）
 PROCESS-NAME,com.taobao.taobao
 PROCESS-NAME,com.tmall.wireless
 PROCESS-NAME,com.jingdong.app.mall
@@ -98,6 +96,13 @@ PROCESS-NAME,com.wudaokou.hippo
 PROCESS-NAME,cn.samsclub.app
 PROCESS-NAME,com.smzdm.client.android
 PROCESS-NAME,com.alibaba.wireless
+PROCESS-NAME,com.sankuai.meituan
+PROCESS-NAME,com.sankuai.meituan.takeoutnew
+PROCESS-NAME,com.dianping.v1
+PROCESS-NAME,com.meituan.retail.c.android
+PROCESS-NAME,com.meituan.retail.v.android
+PROCESS-NAME,com.meituan.qcs.r.android
+PROCESS-NAME,com.sankuai.movie
 PROCESS-NAME,net.csdn.csdnplus
 
 # 宿舍生活与随身硬件控制（校园洗衣机、骑行变速/码表、蓝牙耳机）
@@ -176,6 +181,12 @@ DOMAIN-SUFFIX,tmall.com
 DOMAIN-SUFFIX,jd.com
 DOMAIN-SUFFIX,pinduoduo.com
 DOMAIN-SUFFIX,yangkeduo.com
+DOMAIN-SUFFIX,meituan.com
+DOMAIN-SUFFIX,meituan.net
+DOMAIN-SUFFIX,sankuai.com
+DOMAIN-SUFFIX,dianping.com
+DOMAIN-SUFFIX,dpfile.com
+DOMAIN-SUFFIX,maoyan.com
 DOMAIN-SUFFIX,forzamotorsport.net
 DOMAIN-SUFFIX,forzaracingchampionship.com
 
