@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聚合订阅 - NEU Verge</title>
+<style>
+  :root {
+    --bg: #181a23;
+    --sidebar: #1e202c;
+    --surface: #232635;
+    --card: #1f2230;
+    --card-hover: #282c3e;
+    --border: #2e3347;
+    --border-light: #3a4058;
+    --text: #e6ebf5;
+    --muted: #8b94ab;
+    --primary: #2563eb;
+    --primary-bg: rgba(37, 99, 235, 0.18);
+    --primary-border: rgba(59, 130, 246, 0.45);
+    --green: #22c55e;
+    --green-bg: rgba(34, 197, 94, 0.15);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-bg: rgba(239, 68, 68, 0.16);
+    --purple: #a78bfa;
+    --purple-bg: rgba(167, 139, 250, 0.15);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  a { color: #60a5fa; text-decoration: none; }
+  button {
+    font: inherit; color: inherit; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface);
+    border-radius: 7px; padding: 6px 12px; transition: all .15s ease;
+  }
+  button:hover:not(:disabled) { background: var(--card-hover); border-color: var(--border-light); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 500; }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+  button.danger { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.1); }
+  button.danger:hover:not(:disabled) { background: rgba(239,68,68,.22); }
+  input, select {
+    font: inherit; color: var(--text); background: #151720;
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 7px 10px; outline: none; width: 100%;
+  }
+  input:focus, select:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.2); }
+
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* Far-left Collapsible Navigation Rail */
+  .nav-rail {
+    width: 176px; flex-shrink: 0; background: #1a1c27;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    transition: width .2s ease; overflow: hidden; user-select: none;
+  }
+  .nav-rail.collapsed { width: 60px; }
+  .rail-brand {
+    height: 56px; display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  .nav-rail.collapsed .rail-brand { justify-content: center; padding: 0; }
+  .brand-logo {
+    width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+    background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 15px;
+  }
+  .brand-text { overflow: hidden; }
+  .brand-title { font-size: 15px; font-weight: 700; letter-spacing: .2px; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); }
+  .nav-rail.collapsed .brand-text,
+  .nav-rail.collapsed .rail-label { display: none; }
+  .rail-menu { flex: 1; padding: 12px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .rail-item {
+    display: flex; align-items: center; gap: 11px; padding: 10px 12px;
+    border-radius: 8px; color: #c5cde0; font-size: 13.5px; font-weight: 500;
+    white-space: nowrap; transition: background .15s ease, color .15s ease; text-decoration: none;
+  }
+  .rail-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .rail-item.active {
+    background: linear-gradient(90deg, #1d4ed8, #2563eb); color: #fff;
+    box-shadow: 0 4px 12px rgba(37,99,235,.32);
+  }
+  .nav-rail.collapsed .rail-item { justify-content: center; padding: 10px 0; }
+  .rail-icon { width: 20px; height: 20px; flex-shrink: 0; display: inline-grid; place-items: center; }
+  .rail-icon svg {
+    width: 18px; height: 18px; stroke: currentColor; fill: none;
+    stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .rail-footer { padding: 10px 8px; border-top: 1px solid var(--border); }
+  .rail-toggle {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 8px 10px; background: rgba(255,255,255,.04); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--muted); font-size: 12.5px;
+  }
+  .rail-toggle:hover { color: var(--text); background: var(--card-hover); }
+  .rail-toggle svg {
+    width: 16px; height: 16px; stroke: currentColor; fill: none;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease;
+  }
+  .nav-rail.collapsed .rail-toggle svg { transform: rotate(180deg); }
+
+  /* Middle Column: Profiles List */
+  .sidebar {
+    width: 325px; flex-shrink: 0; background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+  }
+  .add-box {
+    padding: 13px 15px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,.12);
+  }
+  .add-box h3 { margin: 0 0 9px; font-size: 13px; font-weight: 600; }
+  .field { margin-bottom: 8px; }
+  .add-row { display: flex; gap: 8px; }
+  .list-header {
+    padding: 9px 15px 6px; font-size: 12px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .prof-list {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 4px 11px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+    scrollbar-width: thin; scrollbar-color: #464e6b #181a23;
+  }
+  .prof-list::-webkit-scrollbar,
+  .right-scroll::-webkit-scrollbar,
+  .yaml-pre::-webkit-scrollbar { width: 9px; height: 9px; }
+  .prof-list::-webkit-scrollbar-track,
+  .right-scroll::-webkit-scrollbar-track,
+  .yaml-pre::-webkit-scrollbar-track { background: #161822; }
+  .prof-list::-webkit-scrollbar-thumb,
+  .right-scroll::-webkit-scrollbar-thumb,
+  .yaml-pre::-webkit-scrollbar-thumb { background: #3d4460; border-radius: 999px; border: 2px solid #161822; }
+
+  .prof-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 11px 12px;
+    cursor: pointer; transition: all .15s ease;
+  }
+  .prof-item:hover { border-color: var(--border-light); background: var(--card-hover); }
+  .prof-item.active {
+    border-color: var(--primary-border);
+    background: linear-gradient(135deg, rgba(37,99,235,.22), rgba(30,32,44,.95));
+  }
+  .prof-item.disabled { opacity: .55; }
+  .prof-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .prof-name { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prof-meta { margin-top: 6px; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+  .prof-btns { margin-top: 8px; display: flex; gap: 6px; }
+  .prof-btns button { font-size: 11.5px; padding: 3px 8px; border-radius: 6px; }
+
+  .badge {
+    font-size: 11px; padding: 1px 7px; border-radius: 5px;
+    border: 1px solid var(--border); color: var(--muted); flex-shrink: 0;
+  }
+  .badge.blue { color: #93c5fd; background: var(--primary-bg); border-color: var(--primary-border); }
+  .badge.green { color: #86efac; background: var(--green-bg); border-color: rgba(34,197,94,.35); }
+  .badge.amber { color: #fcd34d; background: var(--amber-bg); border-color: rgba(245,158,11,.35); }
+  .badge.purple { color: #c4b5fd; background: var(--purple-bg); border-color: rgba(167,139,250,.35); }
+
+  .switch { position: relative; display: inline-block; width: 34px; height: 19px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; cursor: pointer; background: #33394f; border-radius: 999px; transition: .18s ease; }
+  .slider::before {
+    content: ""; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px;
+    border-radius: 50%; background: #cbd5e1; transition: .18s ease;
+  }
+  .switch input:checked + .slider { background: #2563eb; }
+  .switch input:checked + .slider::before { transform: translateX(15px); background: #fff; }
+
+  /* Right Main: Profile Configurator */
+  .main {
+    flex: 1; min-width: 0; min-height: 0; height: 100%;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--border);
+    background: var(--sidebar); flex-shrink: 0;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .toolbar-title { font-size: 17px; font-weight: 700; }
+  .toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .right-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #464e6b #181a23;
+    padding: 14px 18px 32px; display: flex; flex-direction: column; gap: 14px;
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px;
+  }
+  .card h3 {
+    margin: 0 0 11px; font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .sub-url-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .url-box {
+    flex: 1; min-width: 240px; background: #141620; border: 1px solid var(--primary-border);
+    border-radius: 7px; padding: 8px 11px; color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px; word-break: break-all;
+  }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .form-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+  }
+  @media (max-width: 1120px) { .form-grid { grid-template-columns: 1fr; } }
+  .form-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: block; }
+
+  .source-checks {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+  }
+  .src-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 11px; border-radius: 8px; cursor: pointer;
+    background: var(--card); border: 1px solid var(--border); font-size: 13px;
+    user-select: none;
+  }
+  .src-chip input { width: auto; margin: 0; }
+  .src-chip.checked { border-color: var(--primary-border); background: var(--primary-bg); color: #dbeafe; }
+
+  .table-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.05);
+    font-size: 12.5px; vertical-align: middle;
+  }
+  th { background: rgba(0,0,0,.22); color: var(--muted); font-weight: 600; font-size: 11.5px; }
+  tr:last-child td { border-bottom: none; }
+  .bind-sel { padding: 5px 8px; font-size: 12.5px; }
+  .bind-inline { display: flex; gap: 6px; align-items: center; }
+
+  .empty-state { padding: 36px 14px; text-align: center; color: var(--muted); font-size: 13px; }
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; z-index: 90;
+    background: #272b3b; border: 1px solid var(--border-light); color: var(--text);
+    padding: 10px 14px; border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.45);
+    font-size: 13px; display: none; max-width: 380px;
+  }
+  .toast.show { display: block; }
+  .toast.error { border-color: rgba(239,68,68,.55); color: #fecaca; }
+
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(10,12,18,.82); backdrop-filter: blur(4px);
+    display: none; place-items: center; padding: 16px;
+  }
+  .modal-mask.show { display: grid; }
+  .modal {
+    width: 100%; max-width: 420px; background: var(--sidebar);
+    border: 1px solid var(--border-light); border-radius: 12px; padding: 20px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  }
+  .modal.wide { max-width: 820px; }
+  .modal h2 { margin: 0 0 8px; font-size: 16.5px; }
+  .modal p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+  .modal-err { color: #fca5a5; font-size: 12.5px; margin: 8px 0; min-height: 18px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .modal-actions button { flex: 1; }
+  .yaml-pre {
+    background: #12141c; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; max-height: 62vh; overflow: auto; margin: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; line-height: 1.45; color: #cbd5e1; white-space: pre;
+  }
+
+  @media (max-width: 960px) {
+    .app { flex-direction: column; height: auto; min-height: 100vh; overflow: visible; }
+    .nav-rail, .nav-rail.collapsed {
+      width: 100%; height: auto; flex-direction: row; align-items: center;
+      border-right: none; border-bottom: 1px solid var(--border);
+    }
+    .rail-brand { border-bottom: none; padding: 0 12px; }
+    .rail-menu { flex-direction: row; padding: 6px 8px; overflow-x: auto; }
+    .rail-footer { display: none; }
+    .nav-rail.collapsed .rail-label { display: inline; }
+    .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Far-left Collapsible Navigation Rail -->
+  <nav class="nav-rail" id="navRail" aria-label="主导航">
+    <div class="rail-brand">
+      <div class="brand-logo">C</div>
+      <div class="brand-text">
+        <div class="brand-title">NEU Verge</div>
+        <div class="brand-sub">代理控制台</div>
+      </div>
+    </div>
+
+    <div class="rail-menu">
+      <a class="rail-item" id="navHubLink" href="#" title="订阅节点台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+        </span>
+        <span class="rail-label">订阅节点台</span>
+      </a>
+      <a class="rail-item" id="navRulesLink" href="#" title="规则控制台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>
+        </span>
+        <span class="rail-label">规则控制台</span>
+      </a>
+      <a class="rail-item active" id="navProfilesLink" href="#" title="聚合订阅">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <span class="rail-label">聚合订阅</span>
+      </a>
+      <a class="rail-item" id="backPageLink" href="#" title="流量控制台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>
+        </span>
+        <span class="rail-label">流量控制台</span>
+      </a>
+    </div>
+
+    <div class="rail-footer">
+      <button type="button" class="rail-toggle" id="railToggleBtn" title="收起/展开侧边栏">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <span class="rail-label">收起菜单</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Middle Panel: Subscription Profiles -->
+  <aside class="sidebar">
+    <div class="add-box">
+      <h3>新建聚合订阅方案</h3>
+      <form id="addProfileForm">
+        <div class="field">
+          <input id="newProfName" type="text" maxlength="48" placeholder="方案名称（如：宿舍电脑 / 手机专用）" required>
+        </div>
+        <div class="add-row">
+          <select id="newProfDevice">
+            <option value="pc">💻 电脑端 (PC)</option>
+            <option value="android">📱 安卓端 (手机/平板)</option>
+            <option value="router">🌐 软路由 (OpenClash)</option>
+          </select>
+          <button type="submit" class="primary" style="flex:0 0 auto">+ 新建</button>
+        </div>
+      </form>
+    </div>
+    <div class="list-header">
+      <span>已生成订阅方案</span>
+      <span id="profCountBadge">0 个</span>
+    </div>
+    <div class="prof-list" id="profList"></div>
+  </aside>
+
+  <!-- Right Panel: Active Profile Editor -->
+  <main class="main">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span class="toolbar-title" id="activeProfTitle">聚合订阅配置</span>
+        <span class="badge blue" id="activeProfDeviceBadge">PC</span>
+      </div>
+      <div class="toolbar-right">
+        <span class="badge green" id="saveStatusBadge" style="display:none">已自动保存 ✓</span>
+        <button type="button" id="resetDefaultBtn" title="将本方案的策略指向与节点来源还原为默认配置">↺ 还原默认</button>
+        <button type="button" id="previewYamlBtn">👁️ 预览 YAML</button>
+        <button type="button" class="primary" id="saveProfBtn">💾 保存方案</button>
+      </div>
+    </div>
+    <div class="right-scroll" id="rightPane"></div>
+  </main>
+</div>
+
+<!-- YAML Preview Modal -->
+<div class="modal-mask" id="previewMask">
+  <div class="modal wide">
+    <h2>生成的 Mihomo 配置预览</h2>
+    <p>以下为客户端拉取聚合订阅时实时合成的完整 Mihomo YAML 配置（已自动隐藏与隔离在本地数据库）。</p>
+    <pre class="yaml-pre" id="yamlPreviewContent"></pre>
+    <div class="modal-actions">
+      <button type="button" id="copyYamlBtn">复制 YAML</button>
+      <button type="button" class="primary" id="closePreviewBtn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rename / Clone Modal -->
+<div class="modal-mask" id="nameModalMask">
+  <div class="modal">
+    <h2 id="nameModalTitle">修改方案名称</h2>
+    <p id="nameModalDesc">输入新的方案名称（1-48 个字符）。</p>
+    <form id="nameModalForm">
+      <div class="field"><input id="nameModalInput" type="text" maxlength="48" required></div>
+      <div class="modal-err" id="nameModalErr"></div>
+      <div class="modal-actions">
+        <button type="button" id="nameModalCancelBtn">取消</button>
+        <button type="submit" class="primary" id="nameModalSaveBtn">确定</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Reset Default Confirm Modal -->
+<div class="modal-mask" id="resetMask">
+  <div class="modal">
+    <h2>还原默认配置</h2>
+    <p id="resetConfirmText">确定将该方案的「规则组策略指向」与「节点来源」还原为默认设置吗？（订阅链接令牌不会改变）</p>
+    <div class="modal-actions">
+      <button type="button" id="resetCancelBtn">取消</button>
+      <button type="button" class="primary" id="resetConfirmBtn">确认还原</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div class="modal-mask" id="deleteMask">
+  <div class="modal">
+    <h2>确认删除订阅方案</h2>
+    <p id="deleteConfirmText">确定删除该聚合订阅方案吗？删除后对应订阅链接将立即失效。</p>
+    <div class="modal-actions">
+      <button type="button" id="deleteCancelBtn">取消</button>
+      <button type="button" class="danger" id="deleteConfirmBtn">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- Login Modal -->
+<div class="modal-mask" id="loginMask">
+  <div class="modal">
+    <h2>管理员登录</h2>
+    <p>请输入流量管理控制台的管理员账号与密码。</p>
+    <form id="loginForm">
+      <div class="field"><input id="loginUser" type="text" placeholder="管理员用户名" required></div>
+      <div class="field"><input id="loginPass" type="password" placeholder="管理员密码" required></div>
+      <div class="modal-err" id="loginErr"></div>
+      <button type="submit" class="primary" style="width:100%">登录</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const pathParts = window.location.pathname.split("/").filter(Boolean);
+  const token = pathParts.length >= 2 ? pathParts[1] : "";
+  const baseApi = `/user/${token}/api`;
+  document.getElementById("navHubLink").href = `/user/${token}/hub`;
+  document.getElementById("navRulesLink").href = `/user/${token}/rules`;
+  document.getElementById("navProfilesLink").href = `/user/${token}/profiles`;
+  document.getElementById("backPageLink").href = `/user/${token}/page`;
+
+  const navRailEl = document.getElementById("navRail");
+  const RAIL_STORAGE_KEY = "neu_verge_rail_collapsed";
+  if (localStorage.getItem(RAIL_STORAGE_KEY) === "1") navRailEl.classList.add("collapsed");
+  document.getElementById("railToggleBtn").onclick = () => {
+    const collapsed = navRailEl.classList.toggle("collapsed");
+    try { localStorage.setItem(RAIL_STORAGE_KEY, collapsed ? "1" : "0"); } catch (_) {}
+  };
+
+  let profiles = [];
+  let sources = [];
+  let ruleGroups = [];
+  let vpsUsers = [];
+  let regions = [];
+  let activeProfileId = null;
+  let revealSubUrl = false;
+  let pendingDeleteId = null;
+  let nameModalState = null; // { mode: "rename" | "clone", id: number }
+
+  const profListEl = document.getElementById("profList");
+  const rightPaneEl = document.getElementById("rightPane");
+  const toastEl = document.getElementById("toast");
+  const loginMask = document.getElementById("loginMask");
+  const previewMask = document.getElementById("previewMask");
+  const deleteMask = document.getElementById("deleteMask");
+  const resetMask = document.getElementById("resetMask");
+  const nameModalMask = document.getElementById("nameModalMask");
+  const saveStatusBadge = document.getElementById("saveStatusBadge");
+  let autoSaveTimer = null;
+
+  function setSaveStatus(state) {
+    if (state === "saving") {
+      saveStatusBadge.style.display = "";
+      saveStatusBadge.className = "badge amber";
+      saveStatusBadge.textContent = "保存中...";
+    } else if (state === "saved") {
+      saveStatusBadge.style.display = "";
+      saveStatusBadge.className = "badge green";
+      saveStatusBadge.textContent = "已自动保存 ✓";
+    } else if (state === "error") {
+      saveStatusBadge.style.display = "";
+      saveStatusBadge.className = "badge";
+      saveStatusBadge.style.color = "#fca5a5";
+      saveStatusBadge.textContent = "保存失败";
+    } else {
+      saveStatusBadge.style.display = "none";
+    }
+  }
+
+  function scheduleAutoSave(delayMs = 120) {
+    setSaveStatus("saving");
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      saveActiveProfile({ silent: true, rerender: false });
+    }, delayMs);
+  }
+
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    toastEl.textContent = msg;
+    toastEl.className = "toast show" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.className = "toast"; }, 3200);
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {}
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function deviceLabel(dev) {
+    return dev === "android" ? "📱 安卓端" : (dev === "router" ? "🌐 软路由" : "💻 电脑端");
+  }
+
+  function maskUrl(u) {
+    const idx = u.lastIndexOf("/sub/");
+    if (idx === -1) return u;
+    const tok = u.slice(idx + 5);
+    return `${u.slice(0, idx + 5)}${tok.slice(0, 8)}...${tok.slice(-6)}`;
+  }
+
+  async function apiFetch(path, opts = {}) {
+    const method = (opts.method || "GET").toUpperCase();
+    const headers = Object.assign({}, opts.headers || {});
+    if (method !== "GET") {
+      headers["X-SB-Admin"] = "1";
+      if (!headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    }
+    const resp = await fetch(`${baseApi}${path}`, {
+      credentials: "same-origin", ...opts, method, headers,
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const err = new Error(data.error || `请求失败 (${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function activeProfile() {
+    return profiles.find(p => p.id === activeProfileId) || profiles[0] || null;
+  }
+
+  function renderSidebar() {
+    document.getElementById("profCountBadge").textContent = `${profiles.length} 个`;
+    profListEl.innerHTML = "";
+    for (const p of profiles) {
+      const div = document.createElement("div");
+      div.className = "prof-item" + (p.id === activeProfileId ? " active" : "") + (p.enabled ? "" : " disabled");
+      div.onclick = () => {
+        activeProfileId = p.id;
+        revealSubUrl = false;
+        renderSidebar();
+        renderRight();
+      };
+      div.innerHTML = `
+        <div class="prof-top">
+          <span class="prof-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+          <label class="switch" title="${p.enabled ? "点击停用此订阅链接" : "点击启用此订阅链接"}">
+            <input type="checkbox" ${p.enabled ? "checked" : ""}>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="prof-meta">
+          <span class="badge blue">${deviceLabel(p.device)}</span>
+          <span>${(p.source_ids || []).length} 个节点来源</span>
+        </div>
+        <div class="prof-btns" style="flex-wrap:wrap">
+          <button type="button" data-act="copy">复制链接</button>
+          <button type="button" data-act="clone">复制方案</button>
+          <button type="button" data-act="rename">改名</button>
+          <button type="button" class="danger" data-act="delete">删除</button>
+        </div>
+      `;
+      div.querySelector(".switch").onclick = (ev) => ev.stopPropagation();
+      const cb = div.querySelector('input[type="checkbox"]');
+      cb.onchange = async () => {
+        try {
+          const data = await apiFetch(`/profiles/${p.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ enabled: cb.checked }),
+          });
+          const i = profiles.findIndex(x => x.id === p.id);
+          if (i >= 0) profiles[i] = data.profile;
+          renderSidebar();
+          showToast(`已${cb.checked ? "启用" : "停用"}「${p.name}」`);
+        } catch (err) {
+          cb.checked = !cb.checked;
+          showToast(err.message, true);
+        }
+      };
+      div.querySelector('[data-act="copy"]').onclick = async (ev) => {
+        ev.stopPropagation();
+        const ok = await copyText(p.sub_url);
+        showToast(ok ? "已复制聚合订阅链接，可直接导入 Mihomo / Clash" : "复制失败，请点右侧查看后手动复制", !ok);
+      };
+      div.querySelector('[data-act="clone"]').onclick = (ev) => {
+        ev.stopPropagation();
+        nameModalState = { mode: "clone", id: p.id };
+        document.getElementById("nameModalTitle").textContent = "复制订阅方案";
+        document.getElementById("nameModalDesc").textContent = `将完整复制「${p.name}」的设备类型、节点来源和全部策略指向，并生成新的独立订阅链接。`;
+        document.getElementById("nameModalInput").value = `${p.name} - 副本`;
+        document.getElementById("nameModalErr").textContent = "";
+        nameModalMask.classList.add("show");
+        setTimeout(() => document.getElementById("nameModalInput").select(), 30);
+      };
+      div.querySelector('[data-act="rename"]').onclick = (ev) => {
+        ev.stopPropagation();
+        nameModalState = { mode: "rename", id: p.id };
+        document.getElementById("nameModalTitle").textContent = "修改方案名称";
+        document.getElementById("nameModalDesc").textContent = "修改后不会改变订阅链接令牌，客户端刷新订阅会同步显示新名称。";
+        document.getElementById("nameModalInput").value = p.name;
+        document.getElementById("nameModalErr").textContent = "";
+        nameModalMask.classList.add("show");
+        setTimeout(() => document.getElementById("nameModalInput").select(), 30);
+      };
+      div.querySelector('[data-act="delete"]').onclick = (ev) => {
+        ev.stopPropagation();
+        pendingDeleteId = p.id;
+        document.getElementById("deleteConfirmText").textContent = `确定删除「${p.name}」吗？删除后该订阅链接将立即失效。`;
+        deleteMask.classList.add("show");
+      };
+      profListEl.appendChild(div);
+    }
+  }
+
+  function renderRight() {
+    rightPaneEl.innerHTML = "";
+    const p = activeProfile();
+    if (!p) {
+      document.getElementById("activeProfTitle").textContent = "聚合订阅配置";
+      rightPaneEl.innerHTML = `<div class="empty-state">左侧暂无方案，请先新建一个聚合订阅方案。</div>`;
+      return;
+    }
+    activeProfileId = p.id;
+    document.getElementById("activeProfTitle").textContent = p.name;
+    document.getElementById("activeProfDeviceBadge").textContent = deviceLabel(p.device);
+
+    // 1. Generated Subscription URL Card
+    const urlCard = document.createElement("div");
+    urlCard.className = "card";
+    urlCard.innerHTML = `
+      <h3>
+        <span>🔗 统一聚合订阅链接（直接导入 Clash Verge Rev / Mihomo / OpenClash）</span>
+        <span class="badge ${p.enabled ? "green" : ""}">${p.enabled ? "运行中" : "已停用"}</span>
+      </h3>
+      <div class="sub-url-row">
+        <div class="url-box" id="subUrlDisplay">${escapeHtml(revealSubUrl ? p.sub_url : maskUrl(p.sub_url))}</div>
+        <button type="button" id="toggleRevealBtn">${revealSubUrl ? "隐藏" : "显示完整"}</button>
+        <button type="button" class="primary" id="copySubUrlBtn">复制链接</button>
+        <button type="button" class="danger" id="rotateTokenBtn" title="重新生成随机链接，旧链接立即失效">轮换令牌</button>
+      </div>
+      <div class="hint">客户端每次更新订阅时自动合成最新节点与规则（第三方节点超 6 小时自动刷新，并附带本机流量进度条）。</div>
+    `;
+    urlCard.querySelector("#toggleRevealBtn").onclick = () => { revealSubUrl = !revealSubUrl; renderRight(); };
+    urlCard.querySelector("#copySubUrlBtn").onclick = async () => {
+      const ok = await copyText(p.sub_url);
+      showToast(ok ? "已复制聚合订阅链接" : "复制失败，请手动复制", !ok);
+    };
+    urlCard.querySelector("#rotateTokenBtn").onclick = async () => {
+      if (!confirm("确定轮换订阅链接令牌吗？旧链接将立即失效。")) return;
+      try {
+        const data = await apiFetch(`/profiles/${p.id}/rotate`, { method: "POST" });
+        const i = profiles.findIndex(x => x.id === p.id);
+        if (i >= 0) profiles[i] = data.profile;
+        renderSidebar();
+        renderRight();
+        showToast("已生成新的随机订阅链接");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    };
+    rightPaneEl.appendChild(urlCard);
+
+    // 2. Basic Settings & Node Sources Card
+    const srcCard = document.createElement("div");
+    srcCard.className = "card";
+    const userOptions = [`<option value="">默认管理员（admin）</option>`].concat(
+      vpsUsers.map(u => `<option value="${escapeHtml(u.username)}" ${p.vps_username === u.username ? "selected" : ""}>${escapeHtml(u.username)}${u.is_admin ? " (管理员)" : ""}</option>`)
+    ).join("");
+    const selectedSids = new Set(p.source_ids || [0]);
+    srcCard.innerHTML = `
+      <h3>📦 基础设置与节点来源（勾选要合并进本订阅的节点池）</h3>
+      <div class="form-grid">
+        <div>
+          <label class="form-label">方案名称</label>
+          <input id="editProfName" type="text" maxlength="48" value="${escapeHtml(p.name)}">
+        </div>
+        <div>
+          <label class="form-label">目标设备（自动适配进程规则）</label>
+          <select id="editProfDevice">
+            <option value="pc" ${p.device === "pc" ? "selected" : ""}>💻 电脑端 (Clash Verge Rev)</option>
+            <option value="android" ${p.device === "android" ? "selected" : ""}>📱 安卓端 (手机 / 平板)</option>
+            <option value="router" ${p.device === "router" ? "selected" : ""}>🌐 软路由 (OpenClash · 关闭进程匹配)</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">本机 VPS 绑定账号（流量归属）</label>
+          <select id="editProfVpsUser">${userOptions}</select>
+        </div>
+      </div>
+      <div class="source-checks" id="sourceChecks"></div>
+    `;
+    const checksEl = srcCard.querySelector("#sourceChecks");
+    for (const s of sources) {
+      const checked = selectedSids.has(s.id);
+      const lbl = document.createElement("label");
+      lbl.className = "src-chip" + (checked ? " checked" : "");
+      lbl.innerHTML = `
+        <input type="checkbox" value="${s.id}" ${checked ? "checked" : ""}>
+        <span>${s.builtin ? "🖥️" : "✈️"} ${escapeHtml(s.name)}</span>
+        <span class="badge">${s.node_count} 节点</span>
+      `;
+      lbl.querySelector("input").onchange = (ev) => {
+        lbl.classList.toggle("checked", ev.target.checked);
+        scheduleAutoSave(80);
+      };
+      checksEl.appendChild(lbl);
+    }
+    srcCard.querySelector("#editProfName").oninput = () => scheduleAutoSave(500);
+    srcCard.querySelector("#editProfDevice").onchange = () => scheduleAutoSave(80);
+    srcCard.querySelector("#editProfVpsUser").onchange = () => scheduleAutoSave(80);
+    rightPaneEl.appendChild(srcCard);
+
+    // 3. Rule Group -> Strategy Bindings Table
+    const bindCard = document.createElement("div");
+    bindCard.className = "card";
+    const activeRuleGroups = ruleGroups.filter(g => g.enabled && g.kind !== "dns_ruleset");
+    const dnsGroup = ruleGroups.find(g => g.kind === "dns_ruleset");
+    bindCard.innerHTML = `
+      <h3>
+        <span>🎯 规则组策略指向（按规则控制台顺序从上到下生效）</span>
+        <span class="badge purple">${dnsGroup && dnsGroup.enabled ? "DNS Fake-IP-Filter 已自动启用" : "DNS Fake-IP-Filter 已关闭"}</span>
+      </h3>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:11px">
+        <span style="font-size:12px;color:var(--muted)">一键模式预设（保留已配置的特定代理）：</span>
+        <button type="button" data-preset="campus" title="除直连组外，国内/可选/国外全部优先走本机 IPv6 免流">🎓 免流模式（IPv6 优先）</button>
+        <button type="button" data-preset="cellular" title="国内与可选尽量直连省流量，海外与特定代理照常走代理">📱 流量模式（国内直连）</button>
+        <button type="button" data-preset="direct" title="最大限度直连，仅必需代理与特定代理走对应代理">⚡ 直连模式（极简代理）</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:42px">#</th>
+              <th style="width:205px">规则组（仅显示已开启）</th>
+              <th style="width:155px">分流动作</th>
+              <th style="width:185px">节点来源（走代理时）</th>
+              <th style="width:155px">地区筛选（走代理时）</th>
+              <th style="width:125px">选点模式</th>
+            </tr>
+          </thead>
+          <tbody id="bindTbody"></tbody>
+        </table>
+      </div>
+    `;
+    const tbody = bindCard.querySelector("#bindTbody");
+    const sourceOptHtml = `<option value="ALL">全部已选订阅</option>` + sources.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
+    const regionLabelByCode = new Map(regions.map(r => [r.code, r.label]));
+    regionLabelByCode.set("OTHER", "🌐 其他地区");
+
+    function getAvailableRegionsForSource(srcVal) {
+      const codeSet = new Set();
+      if (srcVal === "ALL") {
+        const checkedIds = new Set(
+          Array.from(document.querySelectorAll('#sourceChecks input[type="checkbox"]:checked'))
+            .map(el => parseInt(el.value, 10))
+        );
+        for (const s of sources) {
+          if (checkedIds.size === 0 || checkedIds.has(s.id)) {
+            (s.regions || []).forEach(c => codeSet.add(c));
+          }
+        }
+      } else {
+        const sid = parseInt(srcVal, 10);
+        const s = sources.find(x => x.id === sid);
+        if (s) (s.regions || []).forEach(c => codeSet.add(c));
+      }
+      const ordered = [{ code: "ALL", label: "🌐 全部地区" }];
+      for (const r of regions) {
+        if (r.code !== "ALL" && codeSet.has(r.code)) ordered.push(r);
+      }
+      if (codeSet.has("OTHER")) ordered.push({ code: "OTHER", label: "🌐 其他地区" });
+      return ordered;
+    }
+
+    function populateRegionSelect(regSel, srcVal, preferred) {
+      const avail = getAvailableRegionsForSource(srcVal);
+      regSel.innerHTML = avail
+        .map(r => `<option value="${escapeHtml(r.code)}">${escapeHtml(r.label)}</option>`)
+        .join("");
+      const exists = avail.some(r => r.code === preferred);
+      regSel.value = exists ? preferred : "ALL";
+    }
+
+    activeRuleGroups.forEach((rg, idx) => {
+      const b = Object.assign({}, rg.default_binding || {}, (p.bindings && p.bindings[rg.slug]) || {});
+      const curSrc = (b.source_ids && b.source_ids.length === 1) ? String(b.source_ids[0]) : "ALL";
+      const curAct = (b.action || "PROXY").toUpperCase();
+      const curReg = (b.region || "ALL").toUpperCase();
+      const curMode = (b.mode || "select").toLowerCase();
+
+      const tr = document.createElement("tr");
+      tr.dataset.slug = rg.slug;
+      tr.innerHTML = `
+        <td style="color:var(--muted)">#${idx + 1}</td>
+        <td><strong>${escapeHtml(rg.name)}</strong></td>
+        <td>
+          <select class="bind-sel" data-bf="action">
+            <option value="DIRECT" ${curAct === "DIRECT" ? "selected" : ""}>直连 (DIRECT)</option>
+            <option value="REJECT" ${curAct === "REJECT" ? "selected" : ""}>广告拦截 (REJECT)</option>
+            <option value="PROXY" ${curAct === "PROXY" ? "selected" : ""}>指定代理组</option>
+            <option value="OPTIONAL" ${curAct === "OPTIONAL" ? "selected" : ""}>可选切换 (免流/直连)</option>
+            <option value="CN_DIRECT" ${curAct === "CN_DIRECT" ? "selected" : ""}>国内流量 (默认直连可切)</option>
+          </select>
+        </td>
+        <td><select class="bind-sel" data-bf="source">${sourceOptHtml}</select></td>
+        <td><select class="bind-sel" data-bf="region"></select></td>
+        <td>
+          <select class="bind-sel" data-bf="mode">
+            <option value="select" ${curMode === "select" ? "selected" : ""}>手动选择</option>
+            <option value="url-test" ${curMode === "url-test" ? "selected" : ""}>自动测速</option>
+            <option value="fallback" ${curMode === "fallback" ? "selected" : ""}>故障转移</option>
+          </select>
+        </td>
+      `;
+      const actSel = tr.querySelector('[data-bf="action"]');
+      const srcSel = tr.querySelector('[data-bf="source"]');
+      const regSel = tr.querySelector('[data-bf="region"]');
+      const modeSel = tr.querySelector('[data-bf="mode"]');
+      srcSel.value = curSrc;
+      populateRegionSelect(regSel, curSrc, curReg);
+
+      function syncRowVisibility() {
+        const isProxy = actSel.value === "PROXY";
+        srcSel.disabled = !isProxy;
+        regSel.disabled = !isProxy;
+        modeSel.disabled = !isProxy;
+        srcSel.style.opacity = isProxy ? "1" : "0.35";
+        regSel.style.opacity = isProxy ? "1" : "0.35";
+        modeSel.style.opacity = isProxy ? "1" : "0.35";
+      }
+      actSel.onchange = () => {
+        syncRowVisibility();
+        scheduleAutoSave(80);
+      };
+      srcSel.onchange = () => {
+        populateRegionSelect(regSel, srcSel.value, regSel.value);
+        scheduleAutoSave(80);
+      };
+      regSel.onchange = () => scheduleAutoSave(80);
+      modeSel.onchange = () => scheduleAutoSave(80);
+      syncRowVisibility();
+      tbody.appendChild(tr);
+    });
+
+    bindCard.querySelectorAll("button[data-preset]").forEach(btn => {
+      btn.onclick = () => applyModePreset(btn.dataset.preset);
+    });
+    rightPaneEl.appendChild(bindCard);
+  }
+
+  function applyModePreset(preset) {
+    const p = activeProfile();
+    if (!p) return;
+    const rgBySlug = new Map(ruleGroups.map(g => [g.slug, g]));
+    document.querySelectorAll("#bindTbody tr[data-slug]").forEach(tr => {
+      const slug = tr.dataset.slug;
+      const rg = rgBySlug.get(slug);
+      if (!rg) return;
+      const actSel = tr.querySelector('[data-bf="action"]');
+      const srcSel = tr.querySelector('[data-bf="source"]');
+      const regSel = tr.querySelector('[data-bf="region"]');
+      const modeSel = tr.querySelector('[data-bf="mode"]');
+      const cat = rg.category;
+
+      // Always preserve direct & reject & user's specific proxy rules
+      if (cat === "direct") {
+        actSel.value = "DIRECT";
+      } else if (cat === "reject") {
+        actSel.value = "REJECT";
+      } else if (cat === "specific") {
+        // Keep user's existing specific proxy source/region untouched, just ensure it stays PROXY
+        actSel.value = "PROXY";
+      } else if (cat === "default_proxy") {
+        // Required proxy apps/domains ALWAYS go through proxy
+        actSel.value = "PROXY";
+        if (preset === "campus") {
+          srcSel.value = "0";
+          srcSel.dispatchEvent(new Event("change"));
+        }
+      } else if (cat === "optional") {
+        if (preset === "campus") {
+          actSel.value = "PROXY";
+          srcSel.value = "0";
+          srcSel.dispatchEvent(new Event("change"));
+        } else if (preset === "cellular") {
+          actSel.value = "CN_DIRECT";
+        } else if (preset === "direct") {
+          actSel.value = "DIRECT";
+        }
+      } else if (cat === "cn") {
+        if (preset === "campus") {
+          actSel.value = "PROXY";
+          srcSel.value = "0";
+          srcSel.dispatchEvent(new Event("change"));
+        } else if (preset === "cellular") {
+          actSel.value = "CN_DIRECT";
+        } else if (preset === "direct") {
+          actSel.value = "DIRECT";
+        }
+      } else if (cat === "match") {
+        if (preset === "campus") {
+          actSel.value = "PROXY";
+          srcSel.value = "0";
+          srcSel.dispatchEvent(new Event("change"));
+        } else if (preset === "cellular") {
+          actSel.value = "PROXY";
+          srcSel.value = "ALL";
+          srcSel.dispatchEvent(new Event("change"));
+        } else if (preset === "direct") {
+          actSel.value = "DIRECT";
+        }
+      }
+      actSel.dispatchEvent(new Event("change"));
+    });
+    const labels = { campus: "🎓 免流模式（IPv6 优先）", cellular: "📱 流量模式（国内直连）", direct: "⚡ 直连模式（极简代理）" };
+    saveActiveProfile({ silent: false, rerender: false });
+    showToast(`已套用「${labels[preset] || preset}」并保存`);
+  }
+
+  function collectCurrentFormPayload() {
+    const name = document.getElementById("editProfName").value.trim();
+    const device = document.getElementById("editProfDevice").value;
+    const vps_username = document.getElementById("editProfVpsUser").value;
+    const source_ids = Array.from(document.querySelectorAll('#sourceChecks input[type="checkbox"]:checked'))
+      .map(el => parseInt(el.value, 10));
+    const bindings = {};
+    document.querySelectorAll("#bindTbody tr[data-slug]").forEach(tr => {
+      const slug = tr.dataset.slug;
+      const action = tr.querySelector('[data-bf="action"]').value;
+      const srcVal = tr.querySelector('[data-bf="source"]').value;
+      const region = tr.querySelector('[data-bf="region"]').value;
+      const mode = tr.querySelector('[data-bf="mode"]').value;
+      bindings[slug] = {
+        action,
+        source_ids: srcVal === "ALL" ? [] : [parseInt(srcVal, 10)],
+        region,
+        mode,
+      };
+    });
+    return { name, device, vps_username, source_ids, bindings };
+  }
+
+  async function saveActiveProfile({ silent = false, rerender = true } = {}) {
+    const p = activeProfile();
+    if (!p) return;
+    const btn = document.getElementById("saveProfBtn");
+    btn.disabled = true;
+    setSaveStatus("saving");
+    try {
+      const payload = collectCurrentFormPayload();
+      if (!payload.name) {
+        if (!silent) showToast("方案名称不能为空", true);
+        setSaveStatus("error");
+        return;
+      }
+      if (!payload.source_ids.length) {
+        showToast("请至少勾选一个节点来源", true);
+        setSaveStatus("error");
+        return;
+      }
+      const data = await apiFetch(`/profiles/${p.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      const i = profiles.findIndex(x => x.id === p.id);
+      if (i >= 0) profiles[i] = data.profile;
+      document.getElementById("activeProfTitle").textContent = data.profile.name;
+      document.getElementById("activeProfDeviceBadge").textContent = deviceLabel(data.profile.device);
+      renderSidebar();
+      if (rerender) renderRight();
+      setSaveStatus("saved");
+      if (!silent) showToast("方案已保存，客户端刷新订阅即可生效");
+    } catch (err) {
+      setSaveStatus("error");
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function loadAll() {
+    try {
+      const data = await apiFetch("/profiles");
+      profiles = data.profiles || [];
+      sources = data.sources || [];
+      ruleGroups = data.rule_groups || [];
+      vpsUsers = data.vps_users || [];
+      regions = data.regions || [];
+      if (activeProfileId === null || !profiles.some(x => x.id === activeProfileId)) {
+        activeProfileId = profiles.length ? profiles[0].id : null;
+      }
+      renderSidebar();
+      renderRight();
+    } catch (err) {
+      if (err.status === 401) loginMask.classList.add("show");
+      else showToast(err.message, true);
+    }
+  }
+
+  // Events
+  document.getElementById("addProfileForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const nameEl = document.getElementById("newProfName");
+    const devEl = document.getElementById("newProfDevice");
+    try {
+      const allSids = sources.map(s => s.id);
+      const data = await apiFetch("/profiles", {
+        method: "POST",
+        body: JSON.stringify({ name: nameEl.value.trim(), device: devEl.value, source_ids: allSids.length ? allSids : [0] }),
+      });
+      profiles.push(data.profile);
+      activeProfileId = data.profile.id;
+      nameEl.value = "";
+      renderSidebar();
+      renderRight();
+      showToast(`已创建方案「${data.profile.name}」`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  document.getElementById("saveProfBtn").onclick = () => saveActiveProfile({ silent: false, rerender: true });
+
+  document.getElementById("resetDefaultBtn").onclick = () => {
+    const p = activeProfile();
+    if (!p) return;
+    document.getElementById("resetConfirmText").textContent =
+      `确定将「${p.name}」的规则组策略指向与节点来源还原为默认设置吗？（订阅链接令牌保持不变）`;
+    resetMask.classList.add("show");
+  };
+  document.getElementById("resetCancelBtn").onclick = () => resetMask.classList.remove("show");
+  document.getElementById("resetConfirmBtn").onclick = async () => {
+    const p = activeProfile();
+    if (!p) return;
+    const btn = document.getElementById("resetConfirmBtn");
+    btn.disabled = true;
+    try {
+      const allSids = sources.map(s => s.id);
+      const data = await apiFetch(`/profiles/${p.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          vps_username: "",
+          source_ids: allSids.length ? allSids : [0],
+          bindings: {},
+        }),
+      });
+      const i = profiles.findIndex(x => x.id === p.id);
+      if (i >= 0) profiles[i] = data.profile;
+      resetMask.classList.remove("show");
+      renderSidebar();
+      renderRight();
+      setSaveStatus("saved");
+      showToast(`已将「${p.name}」还原为默认配置`);
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  document.getElementById("previewYamlBtn").onclick = async () => {
+    const p = activeProfile();
+    if (!p) return;
+    const btn = document.getElementById("previewYamlBtn");
+    btn.disabled = true;
+    btn.textContent = "生成中...";
+    try {
+      // Save current edits first so preview always matches screen
+      await saveActiveProfile();
+      const data = await apiFetch(`/profiles/${p.id}/preview`);
+      document.getElementById("yamlPreviewContent").textContent = data.yaml || "";
+      previewMask.classList.add("show");
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "👁️ 预览 YAML";
+    }
+  };
+
+  document.getElementById("closePreviewBtn").onclick = () => previewMask.classList.remove("show");
+  document.getElementById("copyYamlBtn").onclick = async () => {
+    const ok = await copyText(document.getElementById("yamlPreviewContent").textContent);
+    showToast(ok ? "已复制完整 Mihomo YAML" : "复制失败，请手动复制", !ok);
+  };
+
+  document.getElementById("nameModalCancelBtn").onclick = () => {
+    nameModalMask.classList.remove("show");
+    nameModalState = null;
+  };
+  document.getElementById("nameModalForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (!nameModalState) return;
+    const errEl = document.getElementById("nameModalErr");
+    const saveBtn = document.getElementById("nameModalSaveBtn");
+    const newName = document.getElementById("nameModalInput").value.trim();
+    errEl.textContent = "";
+    saveBtn.disabled = true;
+    try {
+      if (nameModalState.mode === "clone") {
+        const data = await apiFetch(`/profiles/${nameModalState.id}/clone`, {
+          method: "POST",
+          body: JSON.stringify({ name: newName }),
+        });
+        profiles.push(data.profile);
+        activeProfileId = data.profile.id;
+        nameModalMask.classList.remove("show");
+        nameModalState = null;
+        renderSidebar();
+        renderRight();
+        showToast(`已复制生成新方案「${data.profile.name}」`);
+      } else {
+        const data = await apiFetch(`/profiles/${nameModalState.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ name: newName }),
+        });
+        const idx = profiles.findIndex(x => x.id === nameModalState.id);
+        if (idx >= 0) profiles[idx] = data.profile;
+        nameModalMask.classList.remove("show");
+        nameModalState = null;
+        renderSidebar();
+        renderRight();
+        showToast(`已改名为「${data.profile.name}」`);
+      }
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  };
+
+  document.getElementById("deleteCancelBtn").onclick = () => {
+    deleteMask.classList.remove("show");
+    pendingDeleteId = null;
+  };
+  document.getElementById("deleteConfirmBtn").onclick = async () => {
+    if (pendingDeleteId == null) return;
+    try {
+      await apiFetch(`/profiles/${pendingDeleteId}`, { method: "DELETE" });
+      profiles = profiles.filter(x => x.id !== pendingDeleteId);
+      if (activeProfileId === pendingDeleteId) activeProfileId = profiles.length ? profiles[0].id : null;
+      deleteMask.classList.remove("show");
+      pendingDeleteId = null;
+      renderSidebar();
+      renderRight();
+      showToast("已删除该订阅方案");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  document.getElementById("loginForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const errEl = document.getElementById("loginErr");
+    errEl.textContent = "";
+    try {
+      await apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: document.getElementById("loginUser").value.trim(),
+          password: document.getElementById("loginPass").value,
+        }),
+      });
+      loginMask.classList.remove("show");
+      await loadAll();
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  };
+
+  (async () => {
+    try {
+      const auth = await apiFetch("/auth/status");
+      if (!auth.authenticated) {
+        if (auth.suggested_username) document.getElementById("loginUser").value = auth.suggested_username;
+        loginMask.classList.add("show");
+      } else {
+        await loadAll();
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

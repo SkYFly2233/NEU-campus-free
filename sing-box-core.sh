@@ -833,9 +833,13 @@ install_multi_user_manager() {
   fi
   # 优先从引导脚本预下载目录（SB_ASSET_DIR）安装，缺失时自动回退到远程仓库下载。
   install_repo_asset "sb-user.py" "${WORK_DIR}/sb-user.py" || return 1
+  install_repo_asset "sub_hub.py" "${WORK_DIR}/sub_hub.py" || return 1
   install_repo_asset "admin-page.html" "${WORK_DIR}/admin-page.html" || return 1
-  chmod 700 "${WORK_DIR}/sb-user.py"
-  chmod 600 "${WORK_DIR}/admin-page.html"
+  install_repo_asset "sub-hub.html" "${WORK_DIR}/sub-hub.html" || return 1
+  install_repo_asset "rules-hub.html" "${WORK_DIR}/rules-hub.html" || return 1
+  install_repo_asset "profiles-hub.html" "${WORK_DIR}/profiles-hub.html" || return 1
+  chmod 700 "${WORK_DIR}/sb-user.py" "${WORK_DIR}/sub_hub.py"
+  chmod 600 "${WORK_DIR}/admin-page.html" "${WORK_DIR}/sub-hub.html" "${WORK_DIR}/rules-hub.html" "${WORK_DIR}/profiles-hub.html"
   ln -sf "${WORK_DIR}/sb-user.py" /usr/bin/sb-user
 
   # 每次安装/升级均初始化：这会把旧的公共 Hysteria2/TUIC 入站收缩为仅本机可用的模板，
@@ -4378,15 +4382,27 @@ http {
     # 订阅响应会动态附加 Subscription-Userinfo，让 Clash 显示已用/总量进度条；
     # 后端同时验证用户令牌，page/api 仍只允许管理员访问。
     # 花括号量词必须置于引号内，否则 Nginx 会把 } 误解析为 location 结束符。
-    location ~ \"^/user/[a-f0-9]{64}/(clash-campus-free|proxies|page|api(?:/.*)?)$\" {
+    location ~ \"^/user/[a-f0-9]{64}/(clash-campus-free|proxies|page|hub|rules|profiles|api(?:/.*)?)$\" {
       access_log off;
-      client_max_body_size 8k;
+      client_max_body_size 64k;
       proxy_pass http://127.0.0.1:18081;
       proxy_http_version 1.1;
       proxy_set_header Host \$host;
       proxy_set_header X-Real-IP \$remote_addr;
       proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
       proxy_set_header X-Forwarded-Proto \$scheme;
+      proxy_redirect off;
+    }
+
+    location ~ \"^/sub/[a-f0-9]{64}$\" {
+      access_log off;
+      proxy_pass http://127.0.0.1:18081;
+      proxy_http_version 1.1;
+      proxy_set_header Host \$host;
+      proxy_set_header X-Real-IP \$remote_addr;
+      proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto \$scheme;
+      proxy_read_timeout 30s;
       proxy_redirect off;
     }"
   fi

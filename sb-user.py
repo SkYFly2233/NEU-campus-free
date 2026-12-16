@@ -45,6 +45,9 @@ USERS_DIR = WORK_DIR / "users"
 DB_PATH = WORK_DIR / "users.db"
 SING_BOX = WORK_DIR / "sing-box"
 ADMIN_PAGE_PATH = WORK_DIR / "admin-page.html"
+SUB_HUB_PAGE_PATH = WORK_DIR / "sub-hub.html"
+RULES_HUB_PAGE_PATH = WORK_DIR / "rules-hub.html"
+PROFILES_HUB_PAGE_PATH = WORK_DIR / "profiles-hub.html"
 WEB_HOST = "127.0.0.1"
 WEB_PORT = int(os.environ.get("SB_USER_WEB_PORT", "18081"))
 DRY_RUN = os.environ.get("SB_USER_DRY_RUN") == "1"
@@ -144,6 +147,64 @@ def connect() -> sqlite3.Connection:
             created_at INTEGER NOT NULL,
             expires_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS sub_sources (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            url TEXT NOT NULL,
+            nodes_json TEXT NOT NULL DEFAULT '[]',
+            userinfo TEXT NOT NULL DEFAULT '',
+            last_error TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS rule_groups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL,
+            category TEXT NOT NULL,
+            priority INTEGER NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+            is_builtin INTEGER NOT NULL DEFAULT 0 CHECK (is_builtin IN (0, 1)),
+            ruleset_url TEXT NOT NULL DEFAULT '',
+            ruleset_format TEXT NOT NULL DEFAULT '',
+            no_resolve INTEGER NOT NULL DEFAULT 0 CHECK (no_resolve IN (0, 1)),
+            description TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS rule_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            group_id INTEGER NOT NULL REFERENCES rule_groups(id) ON DELETE CASCADE,
+            rule_type TEXT NOT NULL,
+            value TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+            created_at TEXT NOT NULL,
+            UNIQUE(group_id, rule_type, value)
+        );
+        CREATE TABLE IF NOT EXISTS rule_group_urls (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            group_id INTEGER NOT NULL REFERENCES rule_groups(id) ON DELETE CASCADE,
+            name TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL,
+            format TEXT NOT NULL DEFAULT 'yaml',
+            enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+            created_at TEXT NOT NULL,
+            UNIQUE(group_id, url)
+        );
+        CREATE TABLE IF NOT EXISTS sub_profiles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            token TEXT NOT NULL UNIQUE,
+            device TEXT NOT NULL DEFAULT 'pc',
+            vps_username TEXT NOT NULL DEFAULT '',
+            source_ids_json TEXT NOT NULL DEFAULT '[0]',
+            bindings_json TEXT NOT NULL DEFAULT '{}',
+            enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         """
     )
     columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
@@ -155,6 +216,16 @@ def connect() -> sqlite3.Connection:
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_tuic_port "
         "ON users(tuic_port) WHERE tuic_port > 0"
     )
+    url_columns = {row[1] for row in conn.execute("PRAGMA table_info(rule_group_urls)")}
+    if "cached_items_json" not in url_columns:
+        conn.execute("ALTER TABLE rule_group_urls ADD COLUMN cached_items_json TEXT NOT NULL DEFAULT '[]'")
+    if "last_error" not in url_columns:
+        conn.execute("ALTER TABLE rule_group_urls ADD COLUMN last_error TEXT NOT NULL DEFAULT ''")
+    if "updated_at" not in url_columns:
+        conn.execute("ALTER TABLE rule_group_urls ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''")
+    sub_columns = {row[1] for row in conn.execute("PRAGMA table_info(sub_sources)")}
+    if "raw_proxies_json" not in sub_columns:
+        conn.execute("ALTER TABLE sub_sources ADD COLUMN raw_proxies_json TEXT NOT NULL DEFAULT '[]'")
     conn.execute(
         "INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)",
         (SERVER_QUOTA_META_KEY, str(DEFAULT_SERVER_MONTHLY_QUOTA)),
@@ -163,6 +234,8 @@ def connect() -> sqlite3.Connection:
         "INSERT OR IGNORE INTO meta(key,value) VALUES (?,?)",
         (TRAFFIC_MONTH_META_KEY, current_traffic_month()),
     )
+    ensure_default_rule_groups(conn)
+    ensure_default_sub_profiles(conn)
     conn.commit()
     try:
         os.chmod(DB_PATH, 0o600)
@@ -1279,6 +1352,599 @@ def cmd_reset_web_password(conn: sqlite3.Connection, _args: argparse.Namespace) 
     print("已清除管理网页账号和密码，下次打开管理网页时将要求重新设置。")
 
 
+def _load_sub_hub_module():
+    import importlib.util
+
+    for candidate in (WORK_DIR / "sub_hub.py", Path(__file__).resolve().parent / "sub_hub.py"):
+        if candidate.is_file():
+            spec = importlib.util.spec_from_file_location("sub_hub", candidate)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return mod
+    raise WebRequestError(503, "订阅节点模块 sub_hub.py 尚未安装。")
+
+
+def build_admin_builtin_group(conn: sqlite3.Connection, admin: sqlite3.Row, sub_hub_mod) -> dict[str, object]:
+    proxies_path = USERS_DIR / admin["token"] / "proxies"
+    nodes: list[dict[str, object]] = []
+    last_error = ""
+    updated_at = admin["updated_at"]
+    if proxies_path.is_file():
+        try:
+            text = proxies_path.read_text(encoding="utf-8", errors="replace")
+            nodes = sub_hub_mod.parse_subscription_content(text)
+            updated_at = dt.datetime.fromtimestamp(
+                proxies_path.stat().st_mtime, tz=dt.timezone.utc
+            ).replace(microsecond=0).isoformat()
+        except OSError as exc:
+            last_error = str(exc)
+    else:
+        last_error = "未找到本机 admin 节点文件，请运行 sb-user render。"
+
+    everyone = all_users(conn)
+    monthly_quota = server_monthly_quota(conn)
+    userinfo_raw = subscription_userinfo_header(admin, everyone, monthly_quota)
+    local_url = f"{subscription_base_url()}/user/{admin['token']}/proxies"
+    return {
+        "id": 0,
+        "builtin": True,
+        "name": f"VPS-{admin['username']}（本机默认）",
+        "url_masked": f"本机 VPS ({admin['username']})",
+        "url": local_url,
+        "nodes": nodes,
+        "node_count": len(nodes),
+        "userinfo": sub_hub_mod.parse_userinfo_header(userinfo_raw),
+        "last_error": last_error,
+        "updated_at": updated_at,
+    }
+
+
+def serialize_sub_source_row(row: sqlite3.Row, sub_hub_mod) -> dict[str, object]:
+    try:
+        nodes = json.loads(row["nodes_json"] or "[]")
+        if not isinstance(nodes, list):
+            nodes = []
+    except json.JSONDecodeError:
+        nodes = []
+    return {
+        "id": int(row["id"]),
+        "builtin": False,
+        "name": row["name"],
+        "url_masked": sub_hub_mod.mask_sub_url(row["url"]),
+        "url": row["url"],
+        "nodes": nodes,
+        "node_count": len(nodes),
+        "userinfo": sub_hub_mod.parse_userinfo_header(row["userinfo"] or ""),
+        "last_error": row["last_error"] or "",
+        "updated_at": row["updated_at"] or row["created_at"],
+    }
+
+
+VALID_RULE_TYPES = {
+    "DOMAIN",
+    "DOMAIN-SUFFIX",
+    "DOMAIN-KEYWORD",
+    "PROCESS-NAME",
+    "IP-CIDR",
+    "IP-CIDR6",
+}
+
+DEFAULT_RULE_GROUPS = (
+    (
+        "fakeip-filter",
+        "Fake-IP-Filter（DNS 过滤）",
+        "dns_ruleset",
+        "dns",
+        0,
+        "https://cdn.jsdelivr.net/gh/DustinWin/ruleset_geodata@mihomo-ruleset/fakeip-filter.mrs",
+        "mrs",
+        0,
+        "DNS 层防 Fake-IP 冲突规则集（校园网认证、NTP、局域网、STUN 等返回真实 IP）",
+    ),
+    (
+        "private-ip",
+        "私有 / 内网 IP (private_ip)",
+        "ruleset",
+        "direct",
+        10,
+        "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/private.mrs",
+        "mrs",
+        1,
+        "局域网、NAS、本地回环及内网段（带 no-resolve，不触发域名 DNS）",
+    ),
+    (
+        "direct-manual",
+        "校内网站",
+        "manual",
+        "direct",
+        20,
+        "",
+        "",
+        0,
+        "校内网站、校园网段与高优先级直连规则（默认包含 school.list，可继续添加规则订阅链接或手动规则）",
+    ),
+    (
+        "reject-ads",
+        "广告屏蔽 (reject)",
+        "ruleset",
+        "reject",
+        30,
+        "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/reject.txt",
+        "yaml",
+        0,
+        "Loyalsoldier 广告与追踪域名拦截规则集",
+    ),
+    (
+        "direct-after-reject",
+        "直接连接",
+        "manual",
+        "direct",
+        35,
+        "",
+        "",
+        0,
+        "排在广告屏蔽之后的直接连接规则组（如通讯、网盘、银行、游戏本体等，支持添加规则订阅链接和手动规则）",
+    ),
+    (
+        "specific-proxy",
+        "必须走特定代理",
+        "manual",
+        "specific",
+        40,
+        "",
+        "",
+        0,
+        "必须使用第三方订阅特定地区节点的规则（例如 x.com / Twitter 等，可继续新增更多特定代理组）",
+    ),
+    (
+        "default-proxy",
+        "必须走本机默认代理",
+        "manual",
+        "default_proxy",
+        50,
+        "",
+        "",
+        0,
+        "除上述规则外必须走本机 VPS 默认代理的海外常用网站与 App",
+    ),
+    (
+        "optional-proxy",
+        "自定义可选代理",
+        "manual",
+        "optional",
+        60,
+        "",
+        "",
+        0,
+        "可走代理也可直连的自定义规则（如 B 站、Steam 下载、夸克等按需切换）",
+    ),
+    (
+        "cn-domain",
+        "国内域名 (cn_domain)",
+        "ruleset",
+        "cn",
+        70,
+        "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs",
+        "mrs",
+        0,
+        "MetaCubeX 国内常见域名规则集",
+    ),
+    (
+        "cn-ip",
+        "国内 IP (cn_ip)",
+        "ruleset",
+        "cn",
+        75,
+        "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs",
+        "mrs",
+        1,
+        "MetaCubeX 国内 IP 段规则集（排在域名后并带 no-resolve）",
+    ),
+    (
+        "match-foreign",
+        "其余国外网站 (MATCH 兜底)",
+        "match",
+        "match",
+        90,
+        "",
+        "",
+        0,
+        "不属于以上任何规则的其余国外网站与流量最终命中此处",
+    ),
+)
+
+
+DEFAULT_CAMPUS_DIRECT_URL = (
+    "https://raw.githubusercontent.com/SkYFly2233/NEU-campus-free/main/rules/school.list"
+)
+
+
+def normalize_rule_sub_url(raw_url: str) -> str:
+    url = raw_url.strip()
+    # Automatically convert GitHub blob URLs to raw.githubusercontent.com
+    m = re.fullmatch(r"https?://github\.com/([^/]+)/([^/]+)/blob/(.+)", url)
+    if m:
+        return f"https://raw.githubusercontent.com/{m.group(1)}/{m.group(2)}/{m.group(3)}"
+    return url
+
+
+def infer_rule_url_format(url: str) -> str:
+    path = urllib.parse.urlsplit(url).path.lower()
+    if path.endswith(".mrs"):
+        return "mrs"
+    if path.endswith(".list") or path.endswith(".txt"):
+        return "text"
+    return "yaml"
+
+
+def fetch_rule_url_items(url: str, timeout: float = 12.0) -> tuple[list[dict[str, str]], str]:
+    """Fetch a remote .list / .yaml / .txt rule file and parse its rule entries."""
+    import gzip
+    import ssl
+    import urllib.error
+    import urllib.request
+
+    fmt = infer_rule_url_format(url)
+    if fmt == "mrs":
+        return [], "二进制 .mrs 文件不支持直接明文展开，可改用同源 .list 链接查看"
+
+    candidates = [url]
+    if url.startswith("https://raw.githubusercontent.com/"):
+        candidates.append("https://hub.glowp.xyz/" + url)
+        candidates.append("https://proxy.vvvv.ee/" + url)
+
+    ctx = ssl.create_default_context()
+    last_err = ""
+    text = ""
+    for candidate in candidates:
+        req = urllib.request.Request(
+            candidate,
+            headers={
+                "User-Agent": "NEU-campus-free/1.0",
+                "Accept": "text/plain, text/yaml, */*",
+                "Accept-Encoding": "gzip, identity",
+            },
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                raw = resp.read(4 * 1024 * 1024)
+                if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+                    raw = gzip.decompress(raw)
+                text = raw.decode("utf-8", errors="replace")
+                last_err = ""
+                break
+        except urllib.error.HTTPError as exc:
+            last_err = f"HTTP {exc.code}"
+            if exc.code == 404:
+                break
+        except Exception as exc:
+            last_err = str(exc)
+
+    if last_err:
+        return [], f"拉取失败：{last_err}"
+
+    items: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    current_section = ""
+    for raw_line in text.splitlines():
+        s = raw_line.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            cleaned_comment = s.lstrip("#").strip(" =-")
+            if cleaned_comment and len(cleaned_comment) <= 48 and not cleaned_comment.startswith("【"):
+                current_section = cleaned_comment
+            continue
+        parsed = parse_rule_line(s)
+        if parsed is None:
+            continue
+        rtype, val, inline_note = parsed
+        key = (rtype, val)
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append(
+            {
+                "rule_type": rtype,
+                "value": val,
+                "note": inline_note or current_section,
+            }
+        )
+    if not items:
+        return [], "未从该链接中解析出有效规则条目"
+    return items, ""
+
+
+def ensure_default_rule_groups(conn: sqlite3.Connection) -> None:
+    stamp = now_iso()
+    for slug, name, kind, category, priority, url, fmt, no_res, desc in DEFAULT_RULE_GROUPS:
+        conn.execute(
+            """INSERT OR IGNORE INTO rule_groups
+               (slug, name, kind, category, priority, enabled, is_builtin,
+                ruleset_url, ruleset_format, no_resolve, description, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?, ?, ?, ?, ?)""",
+            (slug, name, kind, category, priority, url, fmt, no_res, desc, stamp, stamp),
+        )
+    # Migrate previously seeded '必须走直连' -> '校内网站'
+    conn.execute(
+        """UPDATE rule_groups
+           SET name='校内网站',
+               description='校内网站、校园网段与高优先级直连规则（默认包含 direct.yaml，可继续添加规则订阅链接或手动规则）',
+               updated_at=?
+           WHERE slug='direct-manual' AND name='必须走直连'""",
+        (stamp,),
+    )
+    # Seed default direct.yaml subscription link once for '校内网站'
+    seeded_flag = conn.execute(
+        "SELECT 1 FROM meta WHERE key='campus_direct_url_seeded'"
+    ).fetchone()
+    if seeded_flag is None:
+        row = conn.execute(
+            "SELECT id FROM rule_groups WHERE slug='direct-manual'"
+        ).fetchone()
+        if row is not None:
+            conn.execute(
+                """INSERT OR IGNORE INTO rule_group_urls
+                   (group_id, name, url, format, enabled, created_at)
+                   VALUES (?, ?, ?, 'text', 1, ?)""",
+                (int(row["id"]), "NEU 校内直连 (school.list)", DEFAULT_CAMPUS_DIRECT_URL, stamp),
+            )
+            conn.execute(
+                "INSERT OR IGNORE INTO meta(key, value) VALUES ('campus_direct_url_seeded', '1')"
+            )
+
+
+def parse_rule_line(raw: str) -> tuple[str, str, str] | None:
+    line = raw.strip()
+    if not line or line.startswith("#") or line.startswith("//"):
+        return None
+    if line.startswith("- "):
+        line = line[2:].strip()
+    note = ""
+    if " #" in line:
+        line, note = line.split(" #", 1)
+        line = line.strip()
+        note = note.strip()
+    parts = [p.strip() for p in line.split(",")]
+    if len(parts) < 2:
+        return None
+    rtype = parts[0].upper()
+    val = parts[1].strip().strip("'\"")
+    if rtype not in VALID_RULE_TYPES or not val:
+        return None
+    return rtype, val, note
+
+
+def serialize_rule_groups(conn: sqlite3.Connection) -> list[dict[str, object]]:
+    groups = conn.execute(
+        "SELECT * FROM rule_groups ORDER BY priority ASC, id ASC"
+    ).fetchall()
+    items = conn.execute(
+        "SELECT * FROM rule_items ORDER BY id DESC"
+    ).fetchall()
+    url_rows = conn.execute(
+        "SELECT * FROM rule_group_urls ORDER BY id ASC"
+    ).fetchall()
+    items_by_group: dict[int, list[dict[str, object]]] = {}
+    for it in items:
+        gid = int(it["group_id"])
+        items_by_group.setdefault(gid, []).append(
+            {
+                "id": int(it["id"]),
+                "group_id": gid,
+                "rule_type": it["rule_type"],
+                "value": it["value"],
+                "note": it["note"],
+                "enabled": bool(it["enabled"]),
+                "created_at": it["created_at"],
+            }
+        )
+    urls_by_group: dict[int, list[dict[str, object]]] = {}
+    for u in url_rows:
+        gid = int(u["group_id"])
+        try:
+            cached = json.loads(u["cached_items_json"] or "[]")
+            if not isinstance(cached, list):
+                cached = []
+        except json.JSONDecodeError:
+            cached = []
+        urls_by_group.setdefault(gid, []).append(
+            {
+                "id": int(u["id"]),
+                "group_id": gid,
+                "name": u["name"],
+                "url": u["url"],
+                "format": u["format"],
+                "enabled": bool(u["enabled"]),
+                "items": cached,
+                "item_count": len(cached),
+                "last_error": u["last_error"] or "",
+                "updated_at": u["updated_at"] or "",
+                "created_at": u["created_at"],
+            }
+        )
+    result: list[dict[str, object]] = []
+    for g in groups:
+        gid = int(g["id"])
+        g_items = items_by_group.get(gid, [])
+        g_urls = urls_by_group.get(gid, [])
+        result.append(
+            {
+                "id": gid,
+                "slug": g["slug"],
+                "name": g["name"],
+                "kind": g["kind"],
+                "category": g["category"],
+                "priority": int(g["priority"]),
+                "enabled": bool(g["enabled"]),
+                "is_builtin": bool(g["is_builtin"]),
+                "ruleset_url": g["ruleset_url"],
+                "ruleset_format": g["ruleset_format"],
+                "no_resolve": bool(g["no_resolve"]),
+                "description": g["description"],
+                "items": g_items,
+                "item_count": len(g_items),
+                "urls": g_urls,
+                "url_count": len(g_urls),
+                "updated_at": g["updated_at"],
+            }
+        )
+    return result
+
+
+def ensure_default_sub_profiles(conn: sqlite3.Connection) -> None:
+    seeded = conn.execute("SELECT 1 FROM meta WHERE key='default_sub_profiles_seeded'").fetchone()
+    if seeded is not None:
+        return
+    stamp = now_iso()
+    ext_ids = [int(r["id"]) for r in conn.execute("SELECT id FROM sub_sources ORDER BY id ASC").fetchall()]
+    default_sources = json.dumps([0] + ext_ids)
+    defaults = (
+        ("电脑端 (Clash Verge)", "pc"),
+        ("安卓端 (手机 / 平板)", "android"),
+        ("软路由 (OpenClash)", "router"),
+    )
+    for name, device in defaults:
+        conn.execute(
+            """INSERT OR IGNORE INTO sub_profiles
+               (name, token, device, vps_username, source_ids_json, bindings_json, enabled, created_at, updated_at)
+               VALUES (?, ?, ?, '', ?, '{}', 1, ?, ?)""",
+            (name, secrets.token_hex(32), device, default_sources, stamp, stamp),
+        )
+    conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('default_sub_profiles_seeded', '1')")
+
+
+def serialize_sub_profile(row: sqlite3.Row) -> dict[str, object]:
+    try:
+        source_ids = [int(x) for x in json.loads(row["source_ids_json"] or "[0]")]
+    except (json.JSONDecodeError, ValueError, TypeError):
+        source_ids = [0]
+    try:
+        bindings = json.loads(row["bindings_json"] or "{}")
+        if not isinstance(bindings, dict):
+            bindings = {}
+    except json.JSONDecodeError:
+        bindings = {}
+    return {
+        "id": int(row["id"]),
+        "name": row["name"],
+        "token": row["token"],
+        "sub_url": f"{subscription_base_url()}/sub/{row['token']}",
+        "device": row["device"],
+        "vps_username": row["vps_username"] or "",
+        "source_ids": source_ids,
+        "bindings": bindings,
+        "enabled": bool(row["enabled"]),
+        "updated_at": row["updated_at"],
+        "created_at": row["created_at"],
+    }
+
+
+def _is_stale_iso(iso_str: str, max_age_seconds: int = 6 * 3600) -> bool:
+    if not iso_str:
+        return True
+    try:
+        ts = dt.datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=dt.timezone.utc)
+        return (dt.datetime.now(dt.timezone.utc) - ts).total_seconds() > max_age_seconds
+    except ValueError:
+        return True
+
+
+def compile_profile_yaml(
+    conn: sqlite3.Connection,
+    profile_row: sqlite3.Row,
+    sub_hub_mod,
+    *,
+    allow_auto_refresh: bool = True,
+) -> tuple[str, str]:
+    """Compile a sub_profiles row into (mihomo_yaml, subscription_userinfo_header)."""
+    profile = serialize_sub_profile(profile_row)
+    vps_username = str(profile["vps_username"] or "").strip()
+    target_user = None
+    if vps_username:
+        target_user = conn.execute(
+            "SELECT * FROM users WHERE username=? AND enabled=1", (vps_username,)
+        ).fetchone()
+    if target_user is None:
+        target_user = conn.execute(
+            "SELECT * FROM users WHERE is_admin=1 ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+    if target_user is None:
+        target_user = conn.execute(
+            "SELECT * FROM users WHERE enabled=1 ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+
+    sources_by_id: dict[int, dict[str, object]] = {}
+    userinfo_header = ""
+
+    if target_user is not None:
+        proxies_path = USERS_DIR / target_user["token"] / "proxies"
+        local_raw: list[dict[str, object]] = []
+        if proxies_path.is_file():
+            local_raw = sub_hub_mod.parse_raw_proxies(proxies_path.read_text(encoding="utf-8", errors="replace"))
+        sources_by_id[0] = {
+            "id": 0,
+            "name": f"VPS-{target_user['username']}",
+            "raw_proxies": local_raw,
+        }
+        everyone = all_users(conn)
+        monthly_quota = server_monthly_quota(conn)
+        userinfo_header = subscription_userinfo_header(target_user, everyone, monthly_quota)
+
+    selected_ids = set(profile["source_ids"])
+    for srow in conn.execute("SELECT * FROM sub_sources ORDER BY id ASC").fetchall():
+        sid = int(srow["id"])
+        try:
+            raw_list = json.loads(srow["raw_proxies_json"] or "[]")
+            if not isinstance(raw_list, list):
+                raw_list = []
+        except json.JSONDecodeError:
+            raw_list = []
+        need_refresh = sid in selected_ids and (
+            not raw_list or (allow_auto_refresh and _is_stale_iso(srow["updated_at"] or "", 6 * 3600))
+        )
+        if need_refresh:
+            try:
+                nodes, fetched_raw, userinfo = sub_hub_mod.fetch_subscription_full(srow["url"])
+                if fetched_raw:
+                    raw_list = fetched_raw
+                    stamp = now_iso()
+                    conn.execute(
+                        "UPDATE sub_sources SET nodes_json=?, raw_proxies_json=?, userinfo=?, last_error='', updated_at=? WHERE id=?",
+                        (
+                            json.dumps(nodes, ensure_ascii=False),
+                            json.dumps(fetched_raw, ensure_ascii=False),
+                            userinfo,
+                            stamp,
+                            sid,
+                        ),
+                    )
+                    conn.commit()
+            except Exception:
+                pass
+        sources_by_id[sid] = {
+            "id": sid,
+            "name": srow["name"],
+            "raw_proxies": raw_list,
+        }
+
+    rule_groups = serialize_rule_groups(conn)
+    yaml_text = sub_hub_mod.compile_mihomo_profile(profile, sources_by_id, rule_groups)
+    return yaml_text, userinfo_header
+
+
+def build_subhub_groups_payload(conn: sqlite3.Connection, admin: sqlite3.Row, sub_hub_mod) -> list[dict[str, object]]:
+    groups = [build_admin_builtin_group(conn, admin, sub_hub_mod)]
+    rows = conn.execute("SELECT * FROM sub_sources ORDER BY id ASC").fetchall()
+    for row in rows:
+        groups.append(serialize_sub_source_row(row, sub_hub_mod))
+    return groups
+
+
 class SbUserWebServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -1287,10 +1953,11 @@ class SbUserWebServer(http.server.ThreadingHTTPServer):
 class AdminWebHandler(http.server.BaseHTTPRequestHandler):
     server_version = "sb-user-admin"
     sys_version = ""
-    max_body_bytes = 4096
+    max_body_bytes = 65536
     route_re = re.compile(
-        r"^/user/([a-f0-9]{64})/(page|clash-campus-free|proxies|api(?:/.*)?)$"
+        r"^/user/([a-f0-9]{64})/(page|hub|rules|profiles|clash-campus-free|proxies|api(?:/.*)?)$"
     )
+    public_sub_re = re.compile(r"^/sub/([a-f0-9]{64})$")
 
     def log_message(self, _format: str, *_args: object) -> None:
         # URL paths contain administrator credentials. Never copy them to logs.
@@ -1435,6 +2102,34 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
         return row
 
     def _dispatch(self) -> None:
+        raw_path = urllib.parse.urlsplit(self.path).path
+        pub_match = self.public_sub_re.fullmatch(raw_path)
+        if pub_match is not None:
+            if self.command != "GET":
+                raise WebRequestError(405, "仅支持 GET 请求。")
+            sub_token = pub_match.group(1)
+            sub_hub_mod = _load_sub_hub_module()
+            with process_lock():
+                with contextlib.closing(connect()) as conn:
+                    prow = conn.execute(
+                        "SELECT * FROM sub_profiles WHERE token=? AND enabled=1", (sub_token,)
+                    ).fetchone()
+                    if prow is None:
+                        raise WebRequestError(404, "聚合订阅不存在或已停用。")
+                    collect_usage(conn)
+                    yaml_text, userinfo_hdr = compile_profile_yaml(
+                        conn, prow, sub_hub_mod, allow_auto_refresh=True
+                    )
+                    encoded_name = urllib.parse.quote(prow["name"], safe="")
+                    headers: dict[str, str] = {
+                        "Profile-Update-Interval": "6",
+                        "Content-Disposition": f"attachment; filename=\"neu-profile.yaml\"; filename*=UTF-8''{encoded_name}.yaml",
+                    }
+                    if userinfo_hdr:
+                        headers["Subscription-Userinfo"] = userinfo_hdr
+                    self._send_bytes(200, yaml_text.encode("utf-8"), "text/yaml; charset=utf-8", headers)
+            return
+
         token, resource = self._route()
         if self.command == "GET" and resource in {"clash-campus-free", "proxies"}:
             with process_lock():
@@ -1465,6 +2160,27 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
                 if not ADMIN_PAGE_PATH.is_file():
                     raise WebRequestError(503, "管理员页面尚未安装。")
                 self._send_bytes(200, ADMIN_PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
+            return
+
+        if self.command == "GET" and resource == "hub":
+            with self._admin_connection(token):
+                if not SUB_HUB_PAGE_PATH.is_file():
+                    raise WebRequestError(503, "订阅节点页面尚未安装。")
+                self._send_bytes(200, SUB_HUB_PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
+            return
+
+        if self.command == "GET" and resource == "rules":
+            with self._admin_connection(token):
+                if not RULES_HUB_PAGE_PATH.is_file():
+                    raise WebRequestError(503, "规则控制台页面尚未安装。")
+                self._send_bytes(200, RULES_HUB_PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
+            return
+
+        if self.command == "GET" and resource == "profiles":
+            with self._admin_connection(token):
+                if not PROFILES_HUB_PAGE_PATH.is_file():
+                    raise WebRequestError(503, "聚合订阅页面尚未安装。")
+                self._send_bytes(200, PROFILES_HUB_PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
             return
 
         if resource == "api/auth/status" and self.command == "GET":
@@ -1639,6 +2355,735 @@ class AdminWebHandler(http.server.BaseHTTPRequestHandler):
                     raise WebRequestError(403, "不能删除当前管理员。")
                 self._quiet_call(cmd_delete, conn, argparse.Namespace(username=username, yes=True))
             self._send_json(200, {"ok": True})
+            return
+
+        if resource == "api/subhub/groups" and self.command == "GET":
+            sub_hub_mod = _load_sub_hub_module()
+            with self._admin_connection(token) as (conn, admin):
+                self._require_web_session(conn, token)
+                groups = build_subhub_groups_payload(conn, admin, sub_hub_mod)
+            self._send_json(200, {"groups": groups})
+            return
+
+        if resource == "api/subhub/sources" and self.command == "POST":
+            data = self._json_body()
+            raw_name = data.get("name")
+            raw_url = data.get("url")
+            if not isinstance(raw_name, str) or not isinstance(raw_url, str):
+                raise WebRequestError(400, "请输入订阅名称和订阅链接。")
+            name = raw_name.strip()
+            url = raw_url.strip()
+            if not (1 <= len(name) <= 48):
+                raise WebRequestError(400, "订阅名称长度需在 1-48 个字符之间。")
+            if not (url.startswith("http://") or url.startswith("https://")):
+                raise WebRequestError(400, "订阅链接必须以 http:// 或 https:// 开头。")
+            sub_hub_mod = _load_sub_hub_module()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                exists = conn.execute("SELECT 1 FROM sub_sources WHERE name=?", (name,)).fetchone()
+                if exists is not None:
+                    raise WebRequestError(409, f"订阅名称已存在：{name}")
+            nodes: list[dict[str, object]] = []
+            raw_proxies: list[dict[str, object]] = []
+            userinfo = ""
+            last_error = ""
+            try:
+                nodes, raw_proxies, userinfo = sub_hub_mod.fetch_subscription_full(url)
+            except Exception as exc:
+                last_error = str(exc)
+            stamp = now_iso()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                try:
+                    cur = conn.execute(
+                        "INSERT INTO sub_sources (name, url, nodes_json, raw_proxies_json, userinfo, last_error, updated_at, created_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            name,
+                            url,
+                            json.dumps(nodes, ensure_ascii=False),
+                            json.dumps(raw_proxies, ensure_ascii=False),
+                            userinfo,
+                            last_error,
+                            stamp,
+                            stamp,
+                        ),
+                    )
+                    conn.commit()
+                    row = conn.execute("SELECT * FROM sub_sources WHERE id=?", (cur.lastrowid,)).fetchone()
+                except sqlite3.IntegrityError as exc:
+                    raise WebRequestError(409, f"订阅名称已存在：{name}") from exc
+                group = serialize_sub_source_row(row, sub_hub_mod)
+            self._send_json(201, {"group": group})
+            return
+
+        match = re.fullmatch(r"api/subhub/sources/(\d+)/refresh", resource)
+        if match and self.command == "POST":
+            self._require_write_headers()
+            source_id = int(match.group(1))
+            sub_hub_mod = _load_sub_hub_module()
+            if source_id == 0:
+                with self._admin_connection(token) as (conn, admin):
+                    self._require_web_session(conn, token)
+                    collect_usage(conn)
+                    admin = conn.execute("SELECT * FROM users WHERE id=?", (admin["id"],)).fetchone()
+                    group = build_admin_builtin_group(conn, admin, sub_hub_mod)
+                self._send_json(200, {"group": group})
+                return
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM sub_sources WHERE id=?", (source_id,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "订阅不存在。")
+                url = row["url"]
+            nodes: list[dict[str, object]] = []
+            raw_proxies: list[dict[str, object]] = []
+            userinfo = ""
+            last_error = ""
+            try:
+                nodes, raw_proxies, userinfo = sub_hub_mod.fetch_subscription_full(url)
+            except Exception as exc:
+                last_error = str(exc)
+            stamp = now_iso()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                if last_error:
+                    conn.execute(
+                        "UPDATE sub_sources SET last_error=?, updated_at=? WHERE id=?",
+                        (last_error, stamp, source_id),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE sub_sources SET nodes_json=?, raw_proxies_json=?, userinfo=?, last_error='', updated_at=? WHERE id=?",
+                        (
+                            json.dumps(nodes, ensure_ascii=False),
+                            json.dumps(raw_proxies, ensure_ascii=False),
+                            userinfo,
+                            stamp,
+                            source_id,
+                        ),
+                    )
+                conn.commit()
+                row = conn.execute("SELECT * FROM sub_sources WHERE id=?", (source_id,)).fetchone()
+                group = serialize_sub_source_row(row, sub_hub_mod)
+            self._send_json(200, {"group": group})
+            return
+
+        match = re.fullmatch(r"api/subhub/sources/(\d+)", resource)
+        if match and self.command == "PATCH":
+            data = self._json_body()
+            source_id = int(match.group(1))
+            if source_id == 0:
+                raise WebRequestError(403, "默认 VPS admin 订阅不可改名。")
+            raw_name = data.get("name")
+            if not isinstance(raw_name, str):
+                raise WebRequestError(400, "请输入新的订阅名称。")
+            new_name = raw_name.strip()
+            if not (1 <= len(new_name) <= 48):
+                raise WebRequestError(400, "订阅名称长度需在 1-48 个字符之间。")
+            sub_hub_mod = _load_sub_hub_module()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM sub_sources WHERE id=?", (source_id,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "订阅不存在。")
+                try:
+                    conn.execute(
+                        "UPDATE sub_sources SET name=?, updated_at=? WHERE id=?",
+                        (new_name, now_iso(), source_id),
+                    )
+                    conn.commit()
+                except sqlite3.IntegrityError as exc:
+                    raise WebRequestError(409, f"订阅名称已存在：{new_name}") from exc
+                row = conn.execute("SELECT * FROM sub_sources WHERE id=?", (source_id,)).fetchone()
+                group = serialize_sub_source_row(row, sub_hub_mod)
+            self._send_json(200, {"group": group})
+            return
+
+        if match and self.command == "DELETE":
+            self._require_write_headers()
+            source_id = int(match.group(1))
+            if source_id == 0:
+                raise WebRequestError(403, "默认 VPS admin 订阅不可删除。")
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                cur = conn.execute("DELETE FROM sub_sources WHERE id=?", (source_id,))
+                conn.commit()
+                if cur.rowcount == 0:
+                    raise WebRequestError(404, "订阅不存在。")
+            self._send_json(200, {"ok": True})
+            return
+
+        if resource == "api/subhub/test" and self.command == "POST":
+            data = self._json_body()
+            source_id = data.get("source_id")
+            if isinstance(source_id, bool) or not isinstance(source_id, int):
+                raise WebRequestError(400, "缺少有效的 source_id。")
+            test_all = bool(data.get("all"))
+            node_index = data.get("node_index")
+            node_indices = data.get("node_indices")
+            sub_hub_mod = _load_sub_hub_module()
+            with self._admin_connection(token) as (conn, admin):
+                self._require_web_session(conn, token)
+                if source_id == 0:
+                    group = build_admin_builtin_group(conn, admin, sub_hub_mod)
+                    nodes = list(group["nodes"])
+                    is_local = True
+                else:
+                    row = conn.execute("SELECT * FROM sub_sources WHERE id=?", (source_id,)).fetchone()
+                    if row is None:
+                        raise WebRequestError(404, "订阅不存在。")
+                    nodes = json.loads(row["nodes_json"] or "[]")
+                    is_local = False
+            if test_all:
+                results = sub_hub_mod.test_nodes_batch(nodes, is_local_vps=is_local)
+            elif isinstance(node_indices, list) and node_indices:
+                selected = [
+                    nodes[i]
+                    for i in node_indices
+                    if not isinstance(i, bool) and isinstance(i, int) and 0 <= i < len(nodes)
+                ]
+                results = sub_hub_mod.test_nodes_batch(selected, is_local_vps=is_local)
+            else:
+                if isinstance(node_index, bool) or not isinstance(node_index, int) or not (0 <= node_index < len(nodes)):
+                    raise WebRequestError(400, "无效的节点索引。")
+                results = [sub_hub_mod.test_single_node(nodes[node_index], is_local_vps=is_local)]
+            self._send_json(200, {"source_id": source_id, "results": results})
+            return
+
+        if resource == "api/rules/groups" and self.command == "GET":
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                groups = serialize_rule_groups(conn)
+            self._send_json(200, {"groups": groups})
+            return
+
+        if resource == "api/rules/groups" and self.command == "POST":
+            data = self._json_body()
+            raw_name = data.get("name")
+            category = str(data.get("category") or "specific").strip()
+            desc = str(data.get("description") or "").strip()[:200]
+            if not isinstance(raw_name, str) or not (1 <= len(raw_name.strip()) <= 48):
+                raise WebRequestError(400, "规则组名称长度需在 1-48 个字符之间。")
+            name = raw_name.strip()
+            priority_map = {
+                "direct": 25,
+                "specific": 45,
+                "default_proxy": 55,
+                "optional": 65,
+            }
+            if category not in priority_map:
+                raise WebRequestError(400, "不支持的规则组分类。")
+            priority = priority_map[category]
+            slug = f"custom-{secrets.token_hex(6)}"
+            stamp = now_iso()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                try:
+                    conn.execute(
+                        """INSERT INTO rule_groups
+                           (slug, name, kind, category, priority, enabled, is_builtin, description, created_at, updated_at)
+                           VALUES (?, ?, 'manual', ?, ?, 1, 0, ?, ?, ?)""",
+                        (slug, name, category, priority, desc, stamp, stamp),
+                    )
+                    conn.commit()
+                except sqlite3.IntegrityError as exc:
+                    raise WebRequestError(409, f"规则组名称已存在：{name}") from exc
+                groups = serialize_rule_groups(conn)
+            self._send_json(201, {"groups": groups})
+            return
+
+        match = re.fullmatch(r"api/rules/groups/(\d+)", resource)
+        if match and self.command == "PATCH":
+            data = self._json_body()
+            gid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_groups WHERE id=?", (gid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则组不存在。")
+                new_enabled = int(row["enabled"])
+                if "enabled" in data:
+                    if not isinstance(data["enabled"], bool):
+                        raise WebRequestError(400, "enabled 必须是布尔值。")
+                    new_enabled = 1 if data["enabled"] else 0
+                new_name = row["name"]
+                if "name" in data and data["name"] is not None:
+                    cand = str(data["name"]).strip()
+                    if not (1 <= len(cand) <= 48):
+                        raise WebRequestError(400, "规则组名称长度需在 1-48 个字符之间。")
+                    new_name = cand
+                new_desc = row["description"]
+                if "description" in data and data["description"] is not None:
+                    new_desc = str(data["description"]).strip()[:200]
+                try:
+                    conn.execute(
+                        "UPDATE rule_groups SET name=?, enabled=?, description=?, updated_at=? WHERE id=?",
+                        (new_name, new_enabled, new_desc, now_iso(), gid),
+                    )
+                    conn.commit()
+                except sqlite3.IntegrityError as exc:
+                    raise WebRequestError(409, f"规则组名称已存在：{new_name}") from exc
+                groups = serialize_rule_groups(conn)
+            self._send_json(200, {"groups": groups})
+            return
+
+        if match and self.command == "DELETE":
+            self._require_write_headers()
+            gid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_groups WHERE id=?", (gid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则组不存在。")
+                if row["is_builtin"]:
+                    raise WebRequestError(403, "默认规则组不可删除，可通过开关关闭。")
+                conn.execute("DELETE FROM rule_groups WHERE id=?", (gid,))
+                conn.commit()
+                groups = serialize_rule_groups(conn)
+            self._send_json(200, {"groups": groups})
+            return
+
+        match = re.fullmatch(r"api/rules/groups/(\d+)/items", resource)
+        if match and self.command == "POST":
+            data = self._json_body()
+            gid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_groups WHERE id=?", (gid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则组不存在。")
+                if row["kind"] != "manual":
+                    raise WebRequestError(400, "该规则组为内置规则集，不支持手动添加单条规则。")
+                stamp = now_iso()
+                added = 0
+                skipped = 0
+                raw_lines = data.get("lines")
+                if isinstance(raw_lines, list):
+                    for raw_line in raw_lines:
+                        parsed = parse_rule_line(str(raw_line))
+                        if parsed is None:
+                            continue
+                        rtype, val, note = parsed
+                        cur = conn.execute(
+                            "INSERT OR IGNORE INTO rule_items (group_id, rule_type, value, note, enabled, created_at) "
+                            "VALUES (?, ?, ?, ?, 1, ?)",
+                            (gid, rtype, val, note[:120], stamp),
+                        )
+                        if cur.rowcount > 0:
+                            added += 1
+                        else:
+                            skipped += 1
+                else:
+                    rtype = str(data.get("rule_type") or "").strip().upper()
+                    val = str(data.get("value") or "").strip()
+                    note = str(data.get("note") or "").strip()[:120]
+                    if rtype not in VALID_RULE_TYPES:
+                        raise WebRequestError(400, "不支持的规则类型。")
+                    if not val or len(val) > 256:
+                        raise WebRequestError(400, "请输入有效的匹配值（域名 / 应用名 / 包名 / 网段）。")
+                    cur = conn.execute(
+                        "INSERT OR IGNORE INTO rule_items (group_id, rule_type, value, note, enabled, created_at) "
+                        "VALUES (?, ?, ?, ?, 1, ?)",
+                        (gid, rtype, val, note, stamp),
+                    )
+                    if cur.rowcount == 0:
+                        raise WebRequestError(409, f"该规则已存在：{rtype},{val}")
+                    added = 1
+                conn.execute("UPDATE rule_groups SET updated_at=? WHERE id=?", (stamp, gid))
+                conn.commit()
+                groups = serialize_rule_groups(conn)
+            self._send_json(201, {"groups": groups, "added": added, "skipped": skipped})
+            return
+
+        match = re.fullmatch(r"api/rules/groups/(\d+)/urls", resource)
+        if match and self.command == "POST":
+            data = self._json_body()
+            gid = int(match.group(1))
+            raw_url = data.get("url")
+            if not isinstance(raw_url, str) or not raw_url.strip():
+                raise WebRequestError(400, "请输入规则订阅链接。")
+            url = normalize_rule_sub_url(raw_url)
+            if not (url.startswith("http://") or url.startswith("https://")):
+                raise WebRequestError(400, "规则订阅链接必须以 http:// 或 https:// 开头。")
+            name = str(data.get("name") or "").strip()[:64]
+            if not name:
+                name = Path(urllib.parse.urlsplit(url).path).name or "远程规则集"
+            fmt = str(data.get("format") or "").strip().lower()
+            if fmt not in {"yaml", "text", "mrs"}:
+                fmt = infer_rule_url_format(url)
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_groups WHERE id=?", (gid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则组不存在。")
+                if row["kind"] != "manual":
+                    raise WebRequestError(400, "该规则组不支持添加规则订阅链接。")
+            fetched_items, fetch_err = fetch_rule_url_items(url)
+            stamp = now_iso()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                try:
+                    conn.execute(
+                        """INSERT INTO rule_group_urls
+                           (group_id, name, url, format, enabled, cached_items_json, last_error, updated_at, created_at)
+                           VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)""",
+                        (
+                            gid,
+                            name,
+                            url,
+                            fmt,
+                            json.dumps(fetched_items, ensure_ascii=False),
+                            fetch_err,
+                            stamp,
+                            stamp,
+                        ),
+                    )
+                    conn.execute("UPDATE rule_groups SET updated_at=? WHERE id=?", (stamp, gid))
+                    conn.commit()
+                except sqlite3.IntegrityError as exc:
+                    raise WebRequestError(409, "该规则订阅链接已存在于本组中。") from exc
+                groups = serialize_rule_groups(conn)
+            self._send_json(201, {"groups": groups, "fetched_count": len(fetched_items), "last_error": fetch_err})
+            return
+
+        match = re.fullmatch(r"api/rules/urls/(\d+)/refresh", resource)
+        if match and self.command == "POST":
+            self._require_write_headers()
+            uid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_group_urls WHERE id=?", (uid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则订阅链接不存在。")
+                url = row["url"]
+                gid = int(row["group_id"])
+            fetched_items, fetch_err = fetch_rule_url_items(url)
+            stamp = now_iso()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                if fetch_err:
+                    conn.execute(
+                        "UPDATE rule_group_urls SET last_error=?, updated_at=? WHERE id=?",
+                        (fetch_err, stamp, uid),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE rule_group_urls SET cached_items_json=?, last_error='', updated_at=? WHERE id=?",
+                        (json.dumps(fetched_items, ensure_ascii=False), stamp, uid),
+                    )
+                conn.execute("UPDATE rule_groups SET updated_at=? WHERE id=?", (stamp, gid))
+                conn.commit()
+                groups = serialize_rule_groups(conn)
+            self._send_json(200, {"groups": groups, "fetched_count": len(fetched_items), "last_error": fetch_err})
+            return
+
+        match = re.fullmatch(r"api/rules/urls/(\d+)", resource)
+        if match and self.command == "PATCH":
+            data = self._json_body()
+            uid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_group_urls WHERE id=?", (uid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则订阅链接不存在。")
+                new_enabled = int(row["enabled"])
+                if "enabled" in data:
+                    if not isinstance(data["enabled"], bool):
+                        raise WebRequestError(400, "enabled 必须是布尔值。")
+                    new_enabled = 1 if data["enabled"] else 0
+                conn.execute("UPDATE rule_group_urls SET enabled=? WHERE id=?", (new_enabled, uid))
+                conn.execute("UPDATE rule_groups SET updated_at=? WHERE id=?", (now_iso(), row["group_id"]))
+                conn.commit()
+                groups = serialize_rule_groups(conn)
+            self._send_json(200, {"groups": groups})
+            return
+
+        if match and self.command == "DELETE":
+            self._require_write_headers()
+            uid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_group_urls WHERE id=?", (uid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则订阅链接不存在。")
+                conn.execute("DELETE FROM rule_group_urls WHERE id=?", (uid,))
+                conn.execute("UPDATE rule_groups SET updated_at=? WHERE id=?", (now_iso(), row["group_id"]))
+                conn.commit()
+                groups = serialize_rule_groups(conn)
+            self._send_json(200, {"groups": groups})
+            return
+
+        match = re.fullmatch(r"api/rules/items/(\d+)", resource)
+        if match and self.command == "PATCH":
+            data = self._json_body()
+            item_id = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_items WHERE id=?", (item_id,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则条目不存在。")
+                new_enabled = int(row["enabled"])
+                if "enabled" in data:
+                    if not isinstance(data["enabled"], bool):
+                        raise WebRequestError(400, "enabled 必须是布尔值。")
+                    new_enabled = 1 if data["enabled"] else 0
+                new_note = row["note"]
+                if "note" in data and data["note"] is not None:
+                    new_note = str(data["note"]).strip()[:120]
+                conn.execute(
+                    "UPDATE rule_items SET enabled=?, note=? WHERE id=?",
+                    (new_enabled, new_note, item_id),
+                )
+                conn.execute("UPDATE rule_groups SET updated_at=? WHERE id=?", (now_iso(), row["group_id"]))
+                conn.commit()
+                groups = serialize_rule_groups(conn)
+            self._send_json(200, {"groups": groups})
+            return
+
+        if match and self.command == "DELETE":
+            self._require_write_headers()
+            item_id = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM rule_items WHERE id=?", (item_id,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "规则条目不存在。")
+                conn.execute("DELETE FROM rule_items WHERE id=?", (item_id,))
+                conn.execute("UPDATE rule_groups SET updated_at=? WHERE id=?", (now_iso(), row["group_id"]))
+                conn.commit()
+                groups = serialize_rule_groups(conn)
+            self._send_json(200, {"groups": groups})
+            return
+
+        if resource == "api/profiles" and self.command == "GET":
+            sub_hub_mod = _load_sub_hub_module()
+            with self._admin_connection(token) as (conn, admin):
+                self._require_web_session(conn, token)
+                profiles = [
+                    serialize_sub_profile(r)
+                    for r in conn.execute("SELECT * FROM sub_profiles ORDER BY id ASC").fetchall()
+                ]
+                sources = []
+                for g in build_subhub_groups_payload(conn, admin, sub_hub_mod):
+                    reg_codes = []
+                    seen_codes = set()
+                    for n in (g.get("nodes") or []):
+                        code = sub_hub_mod.detect_region_code(str(n.get("name") or ""))
+                        if code != "INFO" and code not in seen_codes:
+                            seen_codes.add(code)
+                            reg_codes.append(code)
+                    sources.append(
+                        {
+                            "id": g["id"],
+                            "name": g["name"],
+                            "builtin": g["builtin"],
+                            "node_count": g["node_count"],
+                            "regions": reg_codes,
+                        }
+                    )
+                rule_groups = [
+                    {
+                        "id": g["id"],
+                        "slug": g["slug"],
+                        "name": g["name"],
+                        "kind": g["kind"],
+                        "category": g["category"],
+                        "priority": g["priority"],
+                        "enabled": g["enabled"],
+                        "item_count": g["item_count"],
+                        "url_count": g["url_count"],
+                        "default_binding": sub_hub_mod.default_binding_for_group(g),
+                    }
+                    for g in serialize_rule_groups(conn)
+                ]
+                vps_users = [
+                    {"username": u["username"], "is_admin": bool(u["is_admin"])}
+                    for u in active_users(conn)
+                ]
+                regions = [{"code": "ALL", "label": "🌐 全部地区"}] + [
+                    {"code": code, "label": label}
+                    for code, label, _ in sub_hub_mod.REGION_PATTERNS
+                    if code != "INFO"
+                ]
+            self._send_json(
+                200,
+                {
+                    "profiles": profiles,
+                    "sources": sources,
+                    "rule_groups": rule_groups,
+                    "vps_users": vps_users,
+                    "regions": regions,
+                },
+            )
+            return
+
+        if resource == "api/profiles" and self.command == "POST":
+            data = self._json_body()
+            raw_name = data.get("name")
+            if not isinstance(raw_name, str) or not (1 <= len(raw_name.strip()) <= 48):
+                raise WebRequestError(400, "方案名称长度需在 1-48 个字符之间。")
+            name = raw_name.strip()
+            device = str(data.get("device") or "pc").strip().lower()
+            if device not in {"pc", "android", "router"}:
+                raise WebRequestError(400, "设备类型必须是 pc、android 或 router。")
+            vps_username = str(data.get("vps_username") or "").strip()
+            raw_sids = data.get("source_ids")
+            source_ids = [int(x) for x in raw_sids] if isinstance(raw_sids, list) else [0]
+            stamp = now_iso()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                try:
+                    cur = conn.execute(
+                        """INSERT INTO sub_profiles
+                           (name, token, device, vps_username, source_ids_json, bindings_json, enabled, created_at, updated_at)
+                           VALUES (?, ?, ?, ?, ?, '{}', 1, ?, ?)""",
+                        (name, secrets.token_hex(32), device, vps_username, json.dumps(source_ids), stamp, stamp),
+                    )
+                    conn.commit()
+                    row = conn.execute("SELECT * FROM sub_profiles WHERE id=?", (cur.lastrowid,)).fetchone()
+                except sqlite3.IntegrityError as exc:
+                    raise WebRequestError(409, f"方案名称已存在：{name}") from exc
+                profile = serialize_sub_profile(row)
+            self._send_json(201, {"profile": profile})
+            return
+
+        match = re.fullmatch(r"api/profiles/(\d+)", resource)
+        if match and self.command == "PATCH":
+            data = self._json_body()
+            pid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM sub_profiles WHERE id=?", (pid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "订阅方案不存在。")
+                new_name = row["name"]
+                if "name" in data and data["name"] is not None:
+                    cand = str(data["name"]).strip()
+                    if not (1 <= len(cand) <= 48):
+                        raise WebRequestError(400, "方案名称长度需在 1-48 个字符之间。")
+                    new_name = cand
+                new_device = row["device"]
+                if "device" in data and data["device"] is not None:
+                    cand_dev = str(data["device"]).strip().lower()
+                    if cand_dev not in {"pc", "android", "router"}:
+                        raise WebRequestError(400, "设备类型无效。")
+                    new_device = cand_dev
+                new_vps = row["vps_username"]
+                if "vps_username" in data and data["vps_username"] is not None:
+                    new_vps = str(data["vps_username"]).strip()
+                new_sids_json = row["source_ids_json"]
+                if "source_ids" in data and isinstance(data["source_ids"], list):
+                    new_sids_json = json.dumps([int(x) for x in data["source_ids"]])
+                new_bindings_json = row["bindings_json"]
+                if "bindings" in data and isinstance(data["bindings"], dict):
+                    new_bindings_json = json.dumps(data["bindings"], ensure_ascii=False)
+                new_enabled = int(row["enabled"])
+                if "enabled" in data:
+                    if not isinstance(data["enabled"], bool):
+                        raise WebRequestError(400, "enabled 必须是布尔值。")
+                    new_enabled = 1 if data["enabled"] else 0
+                try:
+                    conn.execute(
+                        """UPDATE sub_profiles
+                           SET name=?, device=?, vps_username=?, source_ids_json=?, bindings_json=?, enabled=?, updated_at=?
+                           WHERE id=?""",
+                        (new_name, new_device, new_vps, new_sids_json, new_bindings_json, new_enabled, now_iso(), pid),
+                    )
+                    conn.commit()
+                except sqlite3.IntegrityError as exc:
+                    raise WebRequestError(409, f"方案名称已存在：{new_name}") from exc
+                row = conn.execute("SELECT * FROM sub_profiles WHERE id=?", (pid,)).fetchone()
+                profile = serialize_sub_profile(row)
+            self._send_json(200, {"profile": profile})
+            return
+
+        if match and self.command == "DELETE":
+            self._require_write_headers()
+            pid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                cur = conn.execute("DELETE FROM sub_profiles WHERE id=?", (pid,))
+                conn.commit()
+                if cur.rowcount == 0:
+                    raise WebRequestError(404, "订阅方案不存在。")
+            self._send_json(200, {"ok": True})
+            return
+
+        match = re.fullmatch(r"api/profiles/(\d+)/clone", resource)
+        if match and self.command == "POST":
+            data = self._json_body()
+            pid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM sub_profiles WHERE id=?", (pid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "订阅方案不存在。")
+                raw_name = data.get("name")
+                if isinstance(raw_name, str) and raw_name.strip():
+                    new_name = raw_name.strip()[:48]
+                else:
+                    base_name = f"{row['name']} - 副本"[:44]
+                    new_name = base_name
+                    idx = 2
+                    while conn.execute("SELECT 1 FROM sub_profiles WHERE name=?", (new_name,)).fetchone():
+                        new_name = f"{base_name}{idx}"[:48]
+                        idx += 1
+                stamp = now_iso()
+                try:
+                    cur = conn.execute(
+                        """INSERT INTO sub_profiles
+                           (name, token, device, vps_username, source_ids_json, bindings_json, enabled, created_at, updated_at)
+                           VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)""",
+                        (
+                            new_name,
+                            secrets.token_hex(32),
+                            row["device"],
+                            row["vps_username"],
+                            row["source_ids_json"],
+                            row["bindings_json"],
+                            stamp,
+                            stamp,
+                        ),
+                    )
+                    conn.commit()
+                    new_row = conn.execute("SELECT * FROM sub_profiles WHERE id=?", (cur.lastrowid,)).fetchone()
+                except sqlite3.IntegrityError as exc:
+                    raise WebRequestError(409, f"方案名称已存在：{new_name}") from exc
+                profile = serialize_sub_profile(new_row)
+            self._send_json(201, {"profile": profile})
+            return
+
+        match = re.fullmatch(r"api/profiles/(\d+)/rotate", resource)
+        if match and self.command == "POST":
+            self._require_write_headers()
+            pid = int(match.group(1))
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM sub_profiles WHERE id=?", (pid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "订阅方案不存在。")
+                conn.execute(
+                    "UPDATE sub_profiles SET token=?, updated_at=? WHERE id=?",
+                    (secrets.token_hex(32), now_iso(), pid),
+                )
+                conn.commit()
+                row = conn.execute("SELECT * FROM sub_profiles WHERE id=?", (pid,)).fetchone()
+                profile = serialize_sub_profile(row)
+            self._send_json(200, {"profile": profile})
+            return
+
+        match = re.fullmatch(r"api/profiles/(\d+)/preview", resource)
+        if match and self.command == "GET":
+            pid = int(match.group(1))
+            sub_hub_mod = _load_sub_hub_module()
+            with self._admin_connection(token) as (conn, _admin):
+                self._require_web_session(conn, token)
+                row = conn.execute("SELECT * FROM sub_profiles WHERE id=?", (pid,)).fetchone()
+                if row is None:
+                    raise WebRequestError(404, "订阅方案不存在。")
+                yaml_text, _ = compile_profile_yaml(conn, row, sub_hub_mod, allow_auto_refresh=False)
+            self._send_json(200, {"yaml": yaml_text})
             return
 
         raise WebRequestError(404, "页面或接口不存在。")

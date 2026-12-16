@@ -1,0 +1,28 @@
+# Sub-Store 本地运行数据与敏感配置（严禁提交到公开仓库）
+sub-store-data/
+substore/sub-store-data/
+sub-store.json
+*.sub-store.json
+.env
+.env.*
+!.env.example
+
+# 本地节点、订阅缓存与密钥
+users.db
+users.db-*
+users/
+subscribe/
+cert/
+logs/
+*.key
+*.pem
+
+# Python / 系统临时文件
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.DS_Store
+Thumbs.db
+*.swp
+*.bak

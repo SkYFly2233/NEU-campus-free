@@ -6,7 +6,7 @@ set -euo pipefail
 
 REPO_RAW_BASE="${REPO_RAW_BASE:-https://raw.githubusercontent.com/SkYFly2233/NEU-campus-free/main}"
 GITHUB_PROXY=('https://hub.glowp.xyz/' 'https://proxy.vvvv.ee/')
-BOOTSTRAP_FILES=('sing-box-core.sh' 'sb-user.py' 'admin-page.html')
+BOOTSTRAP_FILES=('sing-box-core.sh' 'sb-user.py' 'sub_hub.py' 'admin-page.html' 'sub-hub.html' 'rules-hub.html' 'profiles-hub.html')
 
 info() { echo -e "\033[32m\033[01m$*\033[0m"; }
 warning() { echo -e "\033[31m\033[01m$*\033[0m" >&2; }
@@ -42,10 +42,10 @@ validate_asset() {
   local file="$2"
   [ -s "$file" ] || return 1
   case "$name" in
-    sing-box-core.sh|sb-user.py)
+    sing-box-core.sh|sb-user.py|sub_hub.py)
       head -n 1 "$file" | grep -q '^#!' || return 1
       ;;
-    admin-page.html)
+    admin-page.html|sub-hub.html|rules-hub.html|profiles-hub.html)
       grep -qiE '<!doctype html>|<html' "$file" || return 1
       ;;
   esac

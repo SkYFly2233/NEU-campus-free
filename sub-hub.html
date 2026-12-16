@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clash 风格订阅与节点测速台</title>
+<style>
+  :root {
+    --bg: #181a23;
+    --sidebar: #1e202c;
+    --surface: #232635;
+    --card: #1f2230;
+    --card-hover: #282c3e;
+    --border: #2e3347;
+    --border-light: #3a4058;
+    --text: #e6ebf5;
+    --muted: #8b94ab;
+    --primary: #2563eb;
+    --primary-bg: rgba(37, 99, 235, 0.18);
+    --primary-border: rgba(59, 130, 246, 0.45);
+    --green: #22c55e;
+    --green-bg: rgba(34, 197, 94, 0.15);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-bg: rgba(239, 68, 68, 0.16);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  a { color: #60a5fa; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button {
+    font: inherit; color: inherit; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface);
+    border-radius: 7px; padding: 6px 12px; transition: all .15s ease;
+  }
+  button:hover:not(:disabled) { background: var(--card-hover); border-color: var(--border-light); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.primary {
+    background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 500;
+  }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+  button.danger { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.1); }
+  button.danger:hover:not(:disabled) { background: rgba(239,68,68,.22); }
+  input {
+    font: inherit; color: var(--text); background: #151720;
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 8px 10px; outline: none; width: 100%;
+  }
+  input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.2); }
+
+  .app {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Far-left Collapsible Navigation Rail (Clash Verge Rev style) */
+  .nav-rail {
+    width: 176px;
+    flex-shrink: 0;
+    background: #1a1c27;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    transition: width .2s ease;
+    overflow: hidden;
+    user-select: none;
+  }
+  .nav-rail.collapsed {
+    width: 60px;
+  }
+  .rail-brand {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .nav-rail.collapsed .rail-brand {
+    justify-content: center;
+    padding: 0;
+  }
+  .brand-logo {
+    width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+    background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 15px;
+  }
+  .brand-text {
+    overflow: hidden;
+    transition: opacity .15s ease;
+  }
+  .brand-title { font-size: 15px; font-weight: 700; letter-spacing: .2px; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); }
+  .nav-rail.collapsed .brand-text,
+  .nav-rail.collapsed .rail-label {
+    display: none;
+  }
+
+  .rail-menu {
+    flex: 1;
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rail-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: #c5cde0;
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background .15s ease, color .15s ease;
+    text-decoration: none;
+  }
+  .rail-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    text-decoration: none;
+  }
+  .rail-item.active {
+    background: linear-gradient(90deg, #1d4ed8, #2563eb);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32);
+  }
+  .nav-rail.collapsed .rail-item {
+    justify-content: center;
+    padding: 10px 0;
+  }
+  .rail-icon {
+    width: 20px; height: 20px; flex-shrink: 0;
+    display: inline-grid; place-items: center;
+  }
+  .rail-icon svg {
+    width: 18px; height: 18px; stroke: currentColor; fill: none;
+    stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+  }
+
+  .rail-footer {
+    padding: 10px 8px;
+    border-top: 1px solid var(--border);
+  }
+  .rail-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: rgba(255,255,255,.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .rail-toggle:hover { color: var(--text); background: var(--card-hover); }
+  .rail-toggle svg {
+    width: 16px; height: 16px; stroke: currentColor; fill: none;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    transition: transform .2s ease;
+  }
+  .nav-rail.collapsed .rail-toggle svg { transform: rotate(180deg); }
+
+  /* Middle Column: Subscriptions */
+  .sidebar {
+    width: 325px;
+    flex-shrink: 0;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  @media (max-width: 960px) {
+    .app { flex-direction: column; height: auto; min-height: 100vh; overflow: visible; }
+    .nav-rail, .nav-rail.collapsed {
+      width: 100%; height: auto; flex-direction: row; align-items: center;
+      border-right: none; border-bottom: 1px solid var(--border);
+    }
+    .rail-brand { border-bottom: none; padding: 0 12px; }
+    .rail-menu { flex-direction: row; padding: 6px 8px; }
+    .rail-footer { display: none; }
+    .nav-rail.collapsed .rail-label { display: inline; }
+    .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: none; }
+  }
+
+  .add-box {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,.12);
+  }
+  .add-box h3 {
+    margin: 0 0 10px; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .privacy-tag {
+    font-size: 11px; font-weight: 500; color: #86efac;
+    background: var(--green-bg); padding: 2px 7px; border-radius: 999px;
+  }
+  .field { margin-bottom: 8px; }
+  .url-wrap { position: relative; display: flex; gap: 6px; }
+  .url-wrap button { padding: 0 9px; font-size: 12px; flex-shrink: 0; }
+  .add-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .add-actions button { flex: 1; }
+
+  .sub-list-header {
+    padding: 10px 16px 6px; font-size: 12px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .sub-list {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+    scrollbar-width: thin; scrollbar-color: #464e6b #181a23;
+  }
+  .sub-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 11px 12px;
+    transition: all .15s ease; cursor: pointer;
+  }
+  .sub-item:hover { border-color: var(--border-light); background: var(--card-hover); }
+  .sub-item.active {
+    border-color: var(--primary-border);
+    background: linear-gradient(135deg, rgba(37,99,235,.22), rgba(30,32,44,.95));
+  }
+  .sub-item-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .sub-name {
+    font-weight: 600; font-size: 13.5px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .badge {
+    font-size: 11px; padding: 1px 7px; border-radius: 5px;
+    border: 1px solid var(--border); color: var(--muted); flex-shrink: 0;
+  }
+  .badge.blue { color: #93c5fd; background: var(--primary-bg); border-color: var(--primary-border); }
+  .badge.green { color: #86efac; background: var(--green-bg); border-color: rgba(34,197,94,.35); }
+  .badge.red { color: #fca5a5; background: var(--red-bg); border-color: rgba(239,68,68,.35); }
+  .sub-url {
+    margin-top: 5px; font-size: 11.5px; color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sub-meta {
+    margin-top: 6px; display: flex; justify-content: space-between;
+    font-size: 11.5px; color: var(--muted);
+  }
+  .progress {
+    height: 4px; background: #14161f; border-radius: 999px;
+    overflow: hidden; margin-top: 6px;
+  }
+  .progress > span {
+    display: block; height: 100%; background: linear-gradient(90deg, #3b82f6, #06b6d4);
+  }
+  .sub-err {
+    margin-top: 5px; font-size: 11.5px; color: #fca5a5;
+    background: var(--red-bg); padding: 4px 7px; border-radius: 5px;
+  }
+  .sub-btns {
+    margin-top: 8px; display: flex; gap: 6px;
+  }
+  .sub-btns button {
+    font-size: 11.5px; padding: 4px 8px; border-radius: 6px;
+  }
+
+  /* Right Main: Active Subscription Nodes (Clash Verge Rev style) */
+  .main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--sidebar);
+    flex-shrink: 0;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .toolbar-title {
+    font-size: 17px; font-weight: 700;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toolbar-sub { font-size: 12px; color: var(--muted); }
+  .toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .search-input { width: 220px; padding: 6px 10px; font-size: 13px; }
+  .groups-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #464e6b #181a23;
+    padding: 14px 18px 28px;
+  }
+  .groups-scroll::-webkit-scrollbar,
+  .sub-list::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  .groups-scroll::-webkit-scrollbar-track,
+  .sub-list::-webkit-scrollbar-track {
+    background: #161822;
+  }
+  .groups-scroll::-webkit-scrollbar-thumb,
+  .sub-list::-webkit-scrollbar-thumb {
+    background: #3d4460;
+    border-radius: 999px;
+    border: 2px solid #161822;
+  }
+  .groups-scroll::-webkit-scrollbar-thumb:hover,
+  .sub-list::-webkit-scrollbar-thumb:hover {
+    background: #556085;
+  }
+
+  .active-group-banner {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .nodes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 8px;
+  }
+  .region-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .region-group {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .region-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: background .15s ease;
+  }
+  .region-header:hover { background: rgba(255,255,255,.035); }
+  .region-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .region-flag { font-size: 18px; line-height: 1; flex-shrink: 0; }
+  .region-title { font-weight: 600; font-size: 14px; }
+  .region-best { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+  .region-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .region-test-btn {
+    padding: 4px 9px; font-size: 12px; border-radius: 6px;
+    background: rgba(255,255,255,.04); border-color: var(--border); color: var(--text);
+  }
+  .region-test-btn:hover:not(:disabled) { background: var(--primary-bg); border-color: var(--primary-border); color: #93c5fd; }
+  .count-pill {
+    min-width: 26px; height: 22px; padding: 0 7px; border-radius: 999px;
+    background: rgba(37,99,235,.2); color: #93c5fd;
+    font-size: 12px; font-weight: 600; display: inline-grid; place-items: center;
+  }
+  .chevron {
+    color: var(--muted); font-size: 11px; width: 18px; text-align: center;
+    transition: transform .18s ease;
+  }
+  .region-group.collapsed .chevron { transform: rotate(-90deg); }
+  .region-body {
+    padding: 2px 12px 12px;
+    border-top: 1px solid rgba(255,255,255,.04);
+  }
+  .region-group.collapsed .region-body { display: none; }
+  .region-body .nodes-grid { margin-top: 10px; }
+  .node-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 11px;
+    cursor: pointer;
+    transition: all .15s ease;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  }
+  .node-card:hover {
+    background: var(--card-hover);
+    border-color: var(--primary-border);
+    transform: translateY(-1px);
+  }
+  .node-card.testing {
+    border-color: #60a5fa;
+    background: rgba(37, 99, 235, 0.14);
+  }
+  .node-name {
+    font-size: 13px; font-weight: 500; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .node-bottom {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .node-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .ntag {
+    font-size: 10.5px; padding: 1px 5px; border-radius: 4px;
+    border: 1px solid var(--border-light); color: var(--muted);
+    text-transform: uppercase;
+  }
+  .ntag.v6 { color: #a5b4fc; border-color: rgba(129,140,248,.4); }
+  .latency {
+    font-size: 11.5px; font-weight: 600; white-space: nowrap;
+    padding: 1px 6px; border-radius: 5px;
+  }
+  .latency.idle { color: var(--muted); font-weight: 400; }
+  .latency.fast { color: var(--green); background: var(--green-bg); }
+  .latency.mid { color: var(--amber); background: var(--amber-bg); }
+  .latency.slow { color: var(--red); background: var(--red-bg); }
+  .latency.fail { color: #fca5a5; background: var(--red-bg); }
+  .latency.testing { color: #93c5fd; }
+
+  .empty-state {
+    padding: 26px 14px; text-align: center; color: var(--muted); font-size: 13px;
+  }
+
+  /* Toast & Login Modal */
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; z-index: 90;
+    background: #272b3b; border: 1px solid var(--border-light);
+    color: var(--text); padding: 10px 14px; border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.45); font-size: 13px;
+    display: none; max-width: 360px;
+  }
+  .toast.show { display: block; }
+  .toast.error { border-color: rgba(239,68,68,.55); color: #fecaca; }
+
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(10, 12, 18, .82); backdrop-filter: blur(4px);
+    display: none; place-items: center; padding: 16px;
+  }
+  .modal-mask.show { display: grid; }
+  .modal {
+    width: 100%; max-width: 360px;
+    background: var(--sidebar); border: 1px solid var(--border-light);
+    border-radius: 12px; padding: 20px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  }
+  .modal h2 { margin: 0 0 6px; font-size: 17px; }
+  .modal p { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }
+  .modal-err { color: #fca5a5; font-size: 12.5px; margin: 8px 0; min-height: 18px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Far-left Collapsible Navigation Rail -->
+  <nav class="nav-rail" id="navRail" aria-label="主导航">
+    <div class="rail-brand">
+      <div class="brand-logo">C</div>
+      <div class="brand-text">
+        <div class="brand-title">NEU Verge</div>
+        <div class="brand-sub">代理控制台</div>
+      </div>
+    </div>
+
+    <div class="rail-menu">
+      <a class="rail-item active" id="navHubLink" href="#" title="订阅节点台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+        </span>
+        <span class="rail-label">订阅节点台</span>
+      </a>
+      <a class="rail-item" id="navRulesLink" href="#" title="规则控制台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>
+        </span>
+        <span class="rail-label">规则控制台</span>
+      </a>
+      <a class="rail-item" id="navProfilesLink" href="#" title="聚合订阅">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <span class="rail-label">聚合订阅</span>
+      </a>
+      <a class="rail-item" id="backPageLink" href="#" title="流量控制台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>
+        </span>
+        <span class="rail-label">流量控制台</span>
+      </a>
+    </div>
+
+    <div class="rail-footer">
+      <button type="button" class="rail-toggle" id="railToggleBtn" title="收起/展开侧边栏">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <span class="rail-label">收起菜单</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Middle Panel: Subscriptions -->
+  <aside class="sidebar">
+    <div class="add-box">
+      <h3>
+        <span>添加订阅链接</span>
+        <span class="privacy-tag">仅存本地 · 不入库</span>
+      </h3>
+      <form id="addForm">
+        <div class="field">
+          <input id="subName" type="text" maxlength="48" placeholder="订阅名称（如：机场A）" required>
+        </div>
+        <div class="field url-wrap">
+          <input id="subUrl" type="password" placeholder="粘贴私密订阅链接 http(s)://..." required>
+          <button type="button" id="toggleInputUrl" title="显示/隐藏订阅链接">显示</button>
+        </div>
+        <div class="add-actions">
+          <button type="submit" class="primary" id="addBtn">+ 添加并拉取节点</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="sub-list-header">
+      <span>订阅列表（每条对应右侧一组）</span>
+      <span id="subTotalBadge">0 组</span>
+    </div>
+    <div class="sub-list" id="subList"></div>
+  </aside>
+
+  <!-- Right Panel: Active Subscription Nodes (Clash Verge Rev style) -->
+  <main class="main">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span class="toolbar-title" id="activeGroupTitle">代理节点</span>
+        <span class="badge blue" id="totalNodesBadge">0 节点</span>
+      </div>
+      <div class="toolbar-right">
+        <input id="searchBox" class="search-input" type="search" placeholder="搜索节点名称 / 协议 / 地址...">
+        <button type="button" id="groupRegionBtn">按地区分组：开</button>
+        <button type="button" id="toggleRegionsBtn">折叠全部地区</button>
+        <button type="button" id="sortLatencyBtn">按延迟排序：关</button>
+        <button type="button" id="refreshActiveBtn">↻ 刷新本组</button>
+        <button type="button" class="primary" id="testActiveBtn">⚡ 本组测速</button>
+      </div>
+    </div>
+    <div class="groups-scroll" id="groupsContainer"></div>
+  </main>
+</div>
+
+<!-- Rename Modal -->
+<div class="modal-mask" id="renameMask">
+  <div class="modal">
+    <h2>修改订阅名称</h2>
+    <p>为该订阅设置一个新名称（1-48 个字符）。</p>
+    <form id="renameForm">
+      <div class="field"><input id="renameInput" type="text" maxlength="48" placeholder="输入新的订阅名称" required></div>
+      <div class="modal-err" id="renameErr"></div>
+      <div class="add-actions">
+        <button type="button" id="renameCancelBtn">取消</button>
+        <button type="submit" class="primary" id="renameSaveBtn">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div class="modal-mask" id="deleteMask">
+  <div class="modal">
+    <h2>确认删除订阅</h2>
+    <p id="deleteConfirmText">确定要删除该订阅吗？删除后将从本地数据库移除。</p>
+    <div class="add-actions">
+      <button type="button" id="deleteCancelBtn">取消</button>
+      <button type="button" class="danger" id="deleteConfirmBtn">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- Login Modal (reuses existing sb-user admin session) -->
+<div class="modal-mask" id="loginMask">
+  <div class="modal">
+    <h2>管理员登录</h2>
+    <p>请输入流量管理控制台的管理员账号与密码。订阅链接仅保存在 VPS 本地加密数据库中。</p>
+    <form id="loginForm">
+      <div class="field"><input id="loginUser" type="text" placeholder="管理员用户名" required></div>
+      <div class="field"><input id="loginPass" type="password" placeholder="管理员密码" required></div>
+      <div class="modal-err" id="loginErr"></div>
+      <button type="submit" class="primary" style="width:100%">登录</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const pathParts = window.location.pathname.split("/").filter(Boolean);
+  const token = pathParts.length >= 2 ? pathParts[1] : "";
+  const baseApi = `/user/${token}/api`;
+  document.getElementById("backPageLink").href = `/user/${token}/page`;
+  document.getElementById("navHubLink").href = `/user/${token}/hub`;
+  document.getElementById("navRulesLink").href = `/user/${token}/rules`;
+  document.getElementById("navProfilesLink").href = `/user/${token}/profiles`;
+
+  // Collapsible far-left navigation rail
+  const navRailEl = document.getElementById("navRail");
+  const railToggleBtn = document.getElementById("railToggleBtn");
+  const RAIL_STORAGE_KEY = "neu_verge_rail_collapsed";
+  if (localStorage.getItem(RAIL_STORAGE_KEY) === "1") {
+    navRailEl.classList.add("collapsed");
+  }
+  railToggleBtn.onclick = () => {
+    const collapsed = navRailEl.classList.toggle("collapsed");
+    try { localStorage.setItem(RAIL_STORAGE_KEY, collapsed ? "1" : "0"); } catch (_) {}
+  };
+
+  let groups = [];
+  let activeGroupId = 0;
+  let revealedUrls = new Set();
+  // Map<groupId, Map<nodeIndex, {ok, latency_ms, error, testing, method}>>
+  let latencyMap = new Map();
+  let sortByLatency = false;
+  let groupByRegion = true;
+  // Set of collapsed region keys: `${groupId}::${regionKey}`
+  let collapsedRegions = new Set();
+  let searchQuery = "";
+  let pendingRenameId = null;
+  let pendingDeleteId = null;
+
+  const REGION_RULES = [
+    { key: "HK", flag: "🇭🇰", label: "香港", re: /🇭🇰|香港|港|\bHK\b|Hong\s*Kong/i },
+    { key: "TW", flag: "🇹🇼", label: "台湾", re: /🇹🇼|台湾|台灣|台北|新北|彰化|台中|高雄|\bTW\b|Taiwan/i },
+    { key: "JP", flag: "🇯🇵", label: "日本", re: /🇯🇵|日本|东京|東京|大阪|埼玉|名古屋|\bJP\b|Japan|Tokyo|Osaka/i },
+    { key: "SG", flag: "🇸🇬", label: "新加坡", re: /🇸🇬|新加坡|狮城|獅城|\bSG\b|Singapore/i },
+    { key: "US", flag: "🇺🇸", label: "美国", re: /🇺🇸|美国|美國|洛杉矶|圣何塞|西雅图|硅谷|纽约|芝加哥|达拉斯|凤凰城|俄勒冈|\bUS\b|\bUSA\b|United\s*States|America/i },
+    { key: "KR", flag: "🇰🇷", label: "韩国", re: /🇰🇷|韩国|韓國|首尔|首爾|春川|\bKR\b|Korea|Seoul/i },
+    { key: "GB", flag: "🇬🇧", label: "英国", re: /🇬🇧|英国|英國|伦敦|倫敦|\bUK\b|\bGB\b|Britain|London/i },
+    { key: "DE", flag: "🇩🇪", label: "德国", re: /🇩🇪|德国|德國|法兰克福|\bDE\b|Germany|Frankfurt/i },
+    { key: "FR", flag: "🇫🇷", label: "法国", re: /🇫🇷|法国|法國|巴黎|\bFR\b|France|Paris/i },
+    { key: "NL", flag: "🇳🇱", label: "荷兰", re: /🇳🇱|荷兰|荷蘭|阿姆斯特丹|\bNL\b|Netherlands|Amsterdam/i },
+    { key: "CA", flag: "🇨🇦", label: "加拿大", re: /🇨🇦|加拿大|多伦多|温哥华|\bCA\b|Canada|Toronto/i },
+    { key: "AU", flag: "🇦🇺", label: "澳大利亚", re: /🇦🇺|澳大利亚|澳洲|悉尼|墨尔本|\bAU\b|Australia|Sydney/i },
+    { key: "IN", flag: "🇮🇳", label: "印度", re: /🇮🇳|印度|孟买|班加罗尔|\bIN\b|India|Mumbai/i },
+    { key: "TR", flag: "🇹🇷", label: "土耳其", re: /🇹🇷|土耳其|伊斯坦布尔|\bTR\b|Turkey|Istanbul/i },
+    { key: "RU", flag: "🇷🇺", label: "俄罗斯", re: /🇷🇺|俄罗斯|俄羅斯|莫斯科|\bRU\b|Russia|Moscow/i },
+    { key: "AR", flag: "🇦🇷", label: "阿根廷", re: /🇦🇷|阿根廷|\bAR\b|Argentina/i },
+    { key: "BR", flag: "🇧🇷", label: "巴西", re: /🇧🇷|巴西|圣保罗|\bBR\b|Brazil/i },
+    { key: "TH", flag: "🇹🇭", label: "泰国", re: /🇹🇭|泰国|泰國|曼谷|\bTH\b|Thailand/i },
+    { key: "VN", flag: "🇻🇳", label: "越南", re: /🇻🇳|越南|胡志明|\bVN\b|Vietnam/i },
+    { key: "PH", flag: "🇵🇭", label: "菲律宾", re: /🇵🇭|菲律宾|馬尼拉|马尼拉|\bPH\b|Philippines/i },
+    { key: "MY", flag: "🇲🇾", label: "马来西亚", re: /🇲🇾|马来西亚|馬來西亞|吉隆坡|\bMY\b|Malaysia/i },
+    { key: "ID", flag: "🇮🇩", label: "印度尼西亚", re: /🇮🇩|印尼|印度尼西亚|雅加达|\bID\b|Indonesia/i },
+    { key: "CH", flag: "🇨🇭", label: "瑞士", re: /🇨🇭|瑞士|苏黎世|\bCH\b|Switzerland/i },
+    { key: "IE", flag: "🇮🇪", label: "爱尔兰", re: /🇮🇪|爱尔兰|都柏林|\bIE\b|Ireland/i },
+    { key: "AE", flag: "🇦🇪", label: "阿联酋", re: /🇦🇪|阿联酋|迪拜|\bAE\b|Dubai/i },
+    { key: "INFO", flag: "ℹ️", label: "套餐信息 / 公告", re: /剩余流量|距离下次重置|套餐到期|过期时间|官网|网址|流量|到期|公告|客服/i },
+  ];
+
+  function detectRegion(name) {
+    const text = String(name || "");
+    for (let i = 0; i < REGION_RULES.length; i++) {
+      if (REGION_RULES[i].re.test(text)) {
+        return { ...REGION_RULES[i], order: i };
+      }
+    }
+    return { key: "OTHER", flag: "🌐", label: "其他地区", order: 999 };
+  }
+
+  function buildRegionGroups(nodes) {
+    const rawMap = new Map();
+    for (const node of nodes) {
+      const reg = detectRegion(node.name);
+      if (!rawMap.has(reg.key)) {
+        rawMap.set(reg.key, { ...reg, nodes: [] });
+      }
+      rawMap.get(reg.key).nodes.push(node);
+    }
+
+    const finalGroups = [];
+    const otherNodes = [];
+    for (const grp of rawMap.values()) {
+      if (grp.key === "OTHER") {
+        otherNodes.push(...grp.nodes);
+      } else if (grp.key === "INFO") {
+        finalGroups.push(grp);
+      } else if (grp.nodes.length > 3) {
+        finalGroups.push(grp);
+      } else {
+        otherNodes.push(...grp.nodes);
+      }
+    }
+    if (otherNodes.length > 0) {
+      finalGroups.push({ key: "OTHER", flag: "🌐", label: "其他地区", order: 998, nodes: otherNodes });
+    }
+    finalGroups.sort((a, b) => a.order - b.order);
+    return finalGroups;
+  }
+
+  const subListEl = document.getElementById("subList");
+  const groupsEl = document.getElementById("groupsContainer");
+  const toastEl = document.getElementById("toast");
+  const loginMask = document.getElementById("loginMask");
+  const renameMask = document.getElementById("renameMask");
+  const deleteMask = document.getElementById("deleteMask");
+
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    toastEl.textContent = msg;
+    toastEl.className = "toast show" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.className = "toast"; }, 3200);
+  }
+
+  async function apiFetch(path, opts = {}) {
+    const method = (opts.method || "GET").toUpperCase();
+    const headers = Object.assign({}, opts.headers || {});
+    if (method !== "GET") {
+      headers["X-SB-Admin"] = "1";
+      if (!headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+    }
+    const resp = await fetch(`${baseApi}${path}`, {
+      credentials: "same-origin",
+      ...opts,
+      method,
+      headers,
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const err = new Error(data.error || `请求失败 (${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function fmtBytes(n) {
+    if (!Number.isFinite(n) || n <= 0) return "0 B";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return `${n.toFixed(i >= 2 ? 2 : 0)} ${units[i]}`;
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString("zh-CN", { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function getGroupLatency(gid) {
+    if (!latencyMap.has(gid)) latencyMap.set(gid, new Map());
+    return latencyMap.get(gid);
+  }
+
+  function bestNodeSummary(g) {
+    const map = getGroupLatency(g.id);
+    let best = null;
+    for (const node of g.nodes) {
+      const st = map.get(node.index);
+      if (st && st.ok && typeof st.latency_ms === "number") {
+        if (!best || st.latency_ms < best.ms) {
+          best = { name: node.name, ms: st.latency_ms };
+        }
+      }
+    }
+    if (best) return `最快：${best.name} (${best.ms} ms)`;
+    if (g.nodes.length > 0) return `共 ${g.nodes.length} 个节点 · 点击任意节点卡片即可测速`;
+    return g.last_error ? `拉取失败：${g.last_error}` : "暂无节点";
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderSidebar() {
+    document.getElementById("subTotalBadge").textContent = `${groups.length} 组`;
+    subListEl.innerHTML = "";
+    for (const g of groups) {
+      const div = document.createElement("div");
+      div.className = "sub-item" + (g.id === activeGroupId ? " active" : "");
+      div.onclick = () => {
+        activeGroupId = g.id;
+        renderSidebar();
+        renderGroups();
+        groupsEl.scrollTop = 0;
+      };
+
+      const ui = g.userinfo;
+      let trafficHtml = "";
+      if (ui && ui.total > 0) {
+        const used = (ui.upload || 0) + (ui.download || 0);
+        const pct = Math.min(100, Math.max(0, (used / ui.total) * 100));
+        trafficHtml = `
+          <div class="progress"><span style="width:${pct.toFixed(1)}%"></span></div>
+          <div class="sub-meta"><span>已用 ${fmtBytes(used)} / ${fmtBytes(ui.total)}</span><span>${pct.toFixed(1)}%</span></div>
+        `;
+      }
+
+      const shownUrl = revealedUrls.has(g.id) ? g.url : g.url_masked;
+      div.innerHTML = `
+        <div class="sub-item-top">
+          <div class="sub-name" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
+          <span class="badge ${g.builtin ? "green" : "blue"}">${g.builtin ? "本机默认" : `${g.node_count} 节点`}</span>
+        </div>
+        <div class="sub-url" title="${escapeHtml(shownUrl)}">${escapeHtml(shownUrl)}</div>
+        ${trafficHtml}
+        <div class="sub-meta">
+          <span>节点：${g.node_count}</span>
+          <span>更新：${fmtTime(g.updated_at)}</span>
+        </div>
+        ${g.last_error ? `<div class="sub-err">${escapeHtml(g.last_error)}</div>` : ""}
+        <div class="sub-btns">
+          <button type="button" data-act="refresh">刷新</button>
+          <button type="button" data-act="test">测速</button>
+          <button type="button" data-act="reveal">${revealedUrls.has(g.id) ? "隐藏" : "链接"}</button>
+          ${g.builtin ? "" : `<button type="button" data-act="rename">改名</button><button type="button" class="danger" data-act="delete">删除</button>`}
+        </div>
+      `;
+
+      div.querySelectorAll("button[data-act]").forEach(btn => {
+        btn.onclick = async (ev) => {
+          ev.stopPropagation();
+          const act = btn.dataset.act;
+          if (act === "refresh") await refreshGroup(g.id, btn);
+          else if (act === "test") {
+            activeGroupId = g.id;
+            renderSidebar();
+            await testGroup(g.id);
+          } else if (act === "reveal") {
+            if (revealedUrls.has(g.id)) revealedUrls.delete(g.id);
+            else revealedUrls.add(g.id);
+            renderSidebar();
+          } else if (act === "rename") {
+            pendingRenameId = g.id;
+            document.getElementById("renameInput").value = g.name;
+            document.getElementById("renameErr").textContent = "";
+            renameMask.classList.add("show");
+            setTimeout(() => document.getElementById("renameInput").focus(), 30);
+          } else if (act === "delete") {
+            pendingDeleteId = g.id;
+            document.getElementById("deleteConfirmText").textContent = `确定要删除订阅「${g.name}」吗？删除后将从本地数据库移除。`;
+            deleteMask.classList.add("show");
+          }
+        };
+      });
+      subListEl.appendChild(div);
+    }
+  }
+
+  function renderGroups() {
+    groupsEl.innerHTML = "";
+    const g = groups.find(x => x.id === activeGroupId) || groups[0];
+    if (!g) {
+      document.getElementById("activeGroupTitle").textContent = "代理节点";
+      document.getElementById("totalNodesBadge").textContent = "0 节点";
+      groupsEl.innerHTML = `<div class="empty-state">左侧暂无订阅，请先添加一条订阅链接。</div>`;
+      return;
+    }
+    activeGroupId = g.id;
+    const gLat = getGroupLatency(g.id);
+    const q = searchQuery.trim().toLowerCase();
+    let list = g.nodes.slice();
+    if (q) {
+      list = list.filter(n =>
+        n.name.toLowerCase().includes(q) ||
+        n.type.toLowerCase().includes(q) ||
+        n.server.toLowerCase().includes(q)
+      );
+    }
+    if (sortByLatency) {
+      list.sort((a, b) => {
+        const sa = gLat.get(a.index);
+        const sb = gLat.get(b.index);
+        const va = (sa && sa.ok && typeof sa.latency_ms === "number") ? sa.latency_ms : 999999;
+        const vb = (sb && sb.ok && typeof sb.latency_ms === "number") ? sb.latency_ms : 999999;
+        return va - vb || a.index - b.index;
+      });
+    }
+
+    document.getElementById("activeGroupTitle").textContent = g.name;
+    document.getElementById("totalNodesBadge").textContent = q ? `${list.length} / ${g.nodes.length} 节点` : `${g.nodes.length} 节点`;
+
+    const banner = document.createElement("div");
+    banner.className = "active-group-banner";
+    banner.innerHTML = `
+      <div class="toolbar-left">
+        <span>${g.builtin ? "🖥️" : "✈️"}</span>
+        <span class="badge ${g.builtin ? "green" : "blue"}">${g.builtin ? "Local VPS" : "Subscription"}</span>
+        <span class="toolbar-sub">${escapeHtml(bestNodeSummary(g))}</span>
+      </div>
+      <span class="toolbar-sub">更新时间：${escapeHtml(fmtTime(g.updated_at))}</span>
+    `;
+    groupsEl.appendChild(banner);
+
+    const groupRegionBtn = document.getElementById("groupRegionBtn");
+    const toggleRegionsBtn = document.getElementById("toggleRegionsBtn");
+    const useRegions = !g.builtin && groupByRegion;
+    groupRegionBtn.style.display = g.builtin ? "none" : "";
+    toggleRegionsBtn.style.display = useRegions ? "" : "none";
+
+    if (list.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = q ? "没有匹配搜索条件的节点" : (g.last_error || "暂无节点，点击右上角「刷新本组」拉取");
+      groupsEl.appendChild(empty);
+      return;
+    }
+
+    function createNodeCard(node) {
+      const st = gLat.get(node.index);
+      let latClass = "idle";
+      let latText = "点击测速";
+      let tip = `${node.server}:${node.port}`;
+      if (st) {
+        if (st.testing) {
+          latClass = "testing";
+          latText = "测速中...";
+        } else if (st.ok && typeof st.latency_ms === "number") {
+          latText = `${st.latency_ms} ms`;
+          latClass = st.latency_ms < 150 ? "fast" : (st.latency_ms < 350 ? "mid" : "slow");
+        } else {
+          latClass = "fail";
+          latText = "不可用";
+          if (st.error) tip += ` (${st.error})`;
+        }
+      }
+      const ncard = document.createElement("div");
+      ncard.className = "node-card" + (st && st.testing ? " testing" : "");
+      ncard.title = tip;
+      ncard.innerHTML = `
+        <div class="node-name">${escapeHtml(node.name)}</div>
+        <div class="node-bottom">
+          <div class="node-tags">
+            <span class="ntag">${escapeHtml(node.type)}</span>
+            ${node.udp ? `<span class="ntag">UDP</span>` : ""}
+            ${node.ipv6 ? `<span class="ntag v6">IPv6</span>` : ""}
+          </div>
+          <span class="latency ${latClass}">${escapeHtml(latText)}</span>
+        </div>
+      `;
+      ncard.onclick = () => testSingleNode(g.id, node.index);
+      return ncard;
+    }
+
+    if (!useRegions) {
+      const grid = document.createElement("div");
+      grid.className = "nodes-grid";
+      for (const node of list) grid.appendChild(createNodeCard(node));
+      groupsEl.appendChild(grid);
+      return;
+    }
+
+    // Group third-party subscription nodes by detected region/country (>3 per region, else merged into 其他地区)
+    const regions = buildRegionGroups(list);
+    const anyExpanded = regions.some(r => !collapsedRegions.has(`${g.id}::${r.key}`));
+    toggleRegionsBtn.textContent = anyExpanded ? "折叠全部地区" : "展开全部地区";
+
+    const rlist = document.createElement("div");
+    rlist.className = "region-list";
+    for (const reg of regions) {
+      const stateKey = `${g.id}::${reg.key}`;
+      const isCollapsed = collapsedRegions.has(stateKey);
+      let bestMs = null;
+      let bestName = "";
+      let okCnt = 0;
+      for (const n of reg.nodes) {
+        const st = gLat.get(n.index);
+        if (st && st.ok && typeof st.latency_ms === "number") {
+          okCnt++;
+          if (bestMs === null || st.latency_ms < bestMs) {
+            bestMs = st.latency_ms;
+            bestName = n.name;
+          }
+        }
+      }
+      const bestText = bestMs !== null ? `最快 ${bestMs} ms · ${okCnt}/${reg.nodes.length} 可用` : `${reg.nodes.length} 个节点`;
+
+      const sec = document.createElement("section");
+      sec.className = "region-group" + (isCollapsed ? " collapsed" : "");
+      sec.innerHTML = `
+        <div class="region-header">
+          <div class="region-left">
+            <span class="region-flag">${reg.flag}</span>
+            <span class="region-title">${escapeHtml(reg.label)}</span>
+            <span class="region-best" title="${escapeHtml(bestName)}">${escapeHtml(bestText)}</span>
+          </div>
+          <div class="region-right">
+            <button type="button" class="region-test-btn" title="测试该地区全部节点">⚡ 测速</button>
+            <span class="count-pill">${reg.nodes.length}</span>
+            <span class="chevron">▼</span>
+          </div>
+        </div>
+        <div class="region-body"></div>
+      `;
+      sec.querySelector(".region-header").onclick = (ev) => {
+        if (ev.target.closest("button")) return;
+        if (collapsedRegions.has(stateKey)) collapsedRegions.delete(stateKey);
+        else collapsedRegions.add(stateKey);
+        renderGroups();
+      };
+      sec.querySelector(".region-test-btn").onclick = (ev) => {
+        ev.stopPropagation();
+        testRegionNodes(g.id, reg.label, reg.nodes.map(n => n.index));
+      };
+
+      const rbody = sec.querySelector(".region-body");
+      const grid = document.createElement("div");
+      grid.className = "nodes-grid";
+      for (const node of reg.nodes) grid.appendChild(createNodeCard(node));
+      rbody.appendChild(grid);
+      rlist.appendChild(sec);
+    }
+    groupsEl.appendChild(rlist);
+  }
+
+  async function loadGroups() {
+    try {
+      const data = await apiFetch("/subhub/groups");
+      groups = data.groups || [];
+      if (groups.length > 0 && !groups.some(x => x.id === activeGroupId)) {
+        activeGroupId = groups[0].id;
+      }
+      renderSidebar();
+      renderGroups();
+    } catch (err) {
+      if (err.status === 401) {
+        loginMask.classList.add("show");
+      } else {
+        showToast(err.message, true);
+      }
+    }
+  }
+
+  async function refreshGroup(gid, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const data = await apiFetch(`/subhub/sources/${gid}/refresh`, { method: "POST" });
+      const idx = groups.findIndex(x => x.id === gid);
+      if (idx >= 0) groups[idx] = data.group;
+      latencyMap.delete(gid);
+      renderSidebar();
+      renderGroups();
+      showToast(data.group.last_error ? `刷新警告：${data.group.last_error}` : `已刷新「${data.group.name}」，共 ${data.group.node_count} 个节点`, !!data.group.last_error);
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function deleteGroup(gid) {
+    try {
+      await apiFetch(`/subhub/sources/${gid}`, { method: "DELETE" });
+      groups = groups.filter(x => x.id !== gid);
+      latencyMap.delete(gid);
+      if (activeGroupId === gid) {
+        activeGroupId = groups.length > 0 ? groups[0].id : 0;
+      }
+      renderSidebar();
+      renderGroups();
+      showToast("已删除该订阅");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function renameGroup(gid, newName) {
+    const data = await apiFetch(`/subhub/sources/${gid}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name: newName }),
+    });
+    const idx = groups.findIndex(x => x.id === gid);
+    if (idx >= 0) groups[idx] = data.group;
+    renderSidebar();
+    renderGroups();
+    showToast(`已改名为「${data.group.name}」`);
+  }
+
+  async function testSingleNode(gid, nodeIndex) {
+    const gLat = getGroupLatency(gid);
+    gLat.set(nodeIndex, { testing: true });
+    renderGroups();
+    try {
+      const data = await apiFetch("/subhub/test", {
+        method: "POST",
+        body: JSON.stringify({ source_id: gid, node_index: nodeIndex }),
+      });
+      for (const r of (data.results || [])) {
+        gLat.set(r.index, r);
+      }
+      renderGroups();
+    } catch (err) {
+      gLat.set(nodeIndex, { ok: false, error: err.message });
+      renderGroups();
+      showToast(err.message, true);
+    }
+  }
+
+  async function testRegionNodes(gid, regionLabel, indices) {
+    if (!indices || indices.length === 0) return;
+    const gLat = getGroupLatency(gid);
+    for (const idx of indices) gLat.set(idx, { testing: true });
+    renderGroups();
+    try {
+      const data = await apiFetch("/subhub/test", {
+        method: "POST",
+        body: JSON.stringify({ source_id: gid, node_indices: indices }),
+      });
+      let okCount = 0;
+      for (const r of (data.results || [])) {
+        gLat.set(r.index, r);
+        if (r.ok) okCount++;
+      }
+      renderGroups();
+      showToast(`「${regionLabel}」测速完成：${okCount} / ${indices.length} 可用`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function testGroup(gid) {
+    const g = groups.find(x => x.id === gid);
+    if (!g || g.nodes.length === 0) return;
+    const gLat = getGroupLatency(gid);
+    for (const n of g.nodes) gLat.set(n.index, { testing: true });
+    renderGroups();
+    try {
+      const data = await apiFetch("/subhub/test", {
+        method: "POST",
+        body: JSON.stringify({ source_id: gid, all: true }),
+      });
+      let okCount = 0;
+      for (const r of (data.results || [])) {
+        gLat.set(r.index, r);
+        if (r.ok) okCount++;
+      }
+      renderGroups();
+      showToast(`「${g.name}」测速完成：${okCount} / ${g.nodes.length} 可用`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // Events
+  document.getElementById("toggleInputUrl").onclick = () => {
+    const inp = document.getElementById("subUrl");
+    const btn = document.getElementById("toggleInputUrl");
+    const hidden = inp.type === "password";
+    inp.type = hidden ? "text" : "password";
+    btn.textContent = hidden ? "隐藏" : "显示";
+  };
+
+  document.getElementById("addForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const nameEl = document.getElementById("subName");
+    const urlEl = document.getElementById("subUrl");
+    const btn = document.getElementById("addBtn");
+    btn.disabled = true;
+    btn.textContent = "正在拉取解析...";
+    try {
+      const data = await apiFetch("/subhub/sources", {
+        method: "POST",
+        body: JSON.stringify({ name: nameEl.value.trim(), url: urlEl.value.trim() }),
+      });
+      groups.push(data.group);
+      activeGroupId = data.group.id;
+      nameEl.value = "";
+      urlEl.value = "";
+      renderSidebar();
+      renderGroups();
+      groupsEl.scrollTop = 0;
+      showToast(
+        data.group.last_error
+          ? `已保存，但拉取失败：${data.group.last_error}`
+          : `已添加「${data.group.name}」，解析出 ${data.group.node_count} 个节点`,
+        !!data.group.last_error
+      );
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "+ 添加并拉取节点";
+    }
+  };
+
+  document.getElementById("searchBox").oninput = (ev) => {
+    searchQuery = ev.target.value;
+    renderGroups();
+  };
+
+  document.getElementById("groupRegionBtn").onclick = (ev) => {
+    groupByRegion = !groupByRegion;
+    ev.currentTarget.textContent = `按地区分组：${groupByRegion ? "开" : "关"}`;
+    renderGroups();
+  };
+
+  document.getElementById("toggleRegionsBtn").onclick = () => {
+    const g = groups.find(x => x.id === activeGroupId);
+    if (!g || g.builtin) return;
+    const keys = buildRegionGroups(g.nodes).map(r => `${g.id}::${r.key}`);
+    const anyExpanded = keys.some(k => !collapsedRegions.has(k));
+    if (anyExpanded) {
+      keys.forEach(k => collapsedRegions.add(k));
+    } else {
+      keys.forEach(k => collapsedRegions.delete(k));
+    }
+    renderGroups();
+  };
+
+  document.getElementById("sortLatencyBtn").onclick = (ev) => {
+    sortByLatency = !sortByLatency;
+    ev.currentTarget.textContent = `按延迟排序：${sortByLatency ? "开" : "关"}`;
+    renderGroups();
+  };
+
+  document.getElementById("refreshActiveBtn").onclick = (ev) => {
+    refreshGroup(activeGroupId, ev.currentTarget);
+  };
+
+  document.getElementById("testActiveBtn").onclick = () => {
+    testGroup(activeGroupId);
+  };
+
+  document.getElementById("renameCancelBtn").onclick = () => {
+    renameMask.classList.remove("show");
+    pendingRenameId = null;
+  };
+  document.getElementById("renameForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (pendingRenameId == null) return;
+    const errEl = document.getElementById("renameErr");
+    const saveBtn = document.getElementById("renameSaveBtn");
+    errEl.textContent = "";
+    saveBtn.disabled = true;
+    try {
+      await renameGroup(pendingRenameId, document.getElementById("renameInput").value.trim());
+      renameMask.classList.remove("show");
+      pendingRenameId = null;
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  };
+
+  document.getElementById("deleteCancelBtn").onclick = () => {
+    deleteMask.classList.remove("show");
+    pendingDeleteId = null;
+  };
+  document.getElementById("deleteConfirmBtn").onclick = async () => {
+    if (pendingDeleteId == null) return;
+    const btn = document.getElementById("deleteConfirmBtn");
+    btn.disabled = true;
+    try {
+      await deleteGroup(pendingDeleteId);
+      deleteMask.classList.remove("show");
+      pendingDeleteId = null;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  document.getElementById("loginForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const errEl = document.getElementById("loginErr");
+    errEl.textContent = "";
+    try {
+      await apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: document.getElementById("loginUser").value.trim(),
+          password: document.getElementById("loginPass").value,
+        }),
+      });
+      loginMask.classList.remove("show");
+      await loadGroups();
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  };
+
+  // Init: check auth first
+  (async () => {
+    try {
+      const auth = await apiFetch("/auth/status");
+      if (!auth.authenticated) {
+        if (auth.suggested_username) {
+          document.getElementById("loginUser").value = auth.suggested_username;
+        }
+        loginMask.classList.add("show");
+      } else {
+        await loadGroups();
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

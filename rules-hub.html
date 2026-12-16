@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>规则控制台 - NEU Verge</title>
+<style>
+  :root {
+    --bg: #181a23;
+    --sidebar: #1e202c;
+    --surface: #232635;
+    --card: #1f2230;
+    --card-hover: #282c3e;
+    --border: #2e3347;
+    --border-light: #3a4058;
+    --text: #e6ebf5;
+    --muted: #8b94ab;
+    --primary: #2563eb;
+    --primary-bg: rgba(37, 99, 235, 0.18);
+    --primary-border: rgba(59, 130, 246, 0.45);
+    --green: #22c55e;
+    --green-bg: rgba(34, 197, 94, 0.15);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-bg: rgba(239, 68, 68, 0.16);
+    --purple: #a78bfa;
+    --purple-bg: rgba(167, 139, 250, 0.15);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  a { color: #60a5fa; text-decoration: none; }
+  button {
+    font: inherit; color: inherit; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface);
+    border-radius: 7px; padding: 6px 12px; transition: all .15s ease;
+  }
+  button:hover:not(:disabled) { background: var(--card-hover); border-color: var(--border-light); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.primary {
+    background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 500;
+  }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+  button.danger { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.1); }
+  button.danger:hover:not(:disabled) { background: rgba(239,68,68,.22); }
+  input, select, textarea {
+    font: inherit; color: var(--text); background: #151720;
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 8px 10px; outline: none; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.2);
+  }
+  textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* Far-left Collapsible Navigation Rail (shared with sub-hub.html) */
+  .nav-rail {
+    width: 176px; flex-shrink: 0; background: #1a1c27;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    transition: width .2s ease; overflow: hidden; user-select: none;
+  }
+  .nav-rail.collapsed { width: 60px; }
+  .rail-brand {
+    height: 56px; display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  .nav-rail.collapsed .rail-brand { justify-content: center; padding: 0; }
+  .brand-logo {
+    width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+    background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 15px;
+  }
+  .brand-text { overflow: hidden; }
+  .brand-title { font-size: 15px; font-weight: 700; letter-spacing: .2px; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); }
+  .nav-rail.collapsed .brand-text,
+  .nav-rail.collapsed .rail-label { display: none; }
+
+  .rail-menu {
+    flex: 1; padding: 12px 8px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .rail-item {
+    display: flex; align-items: center; gap: 11px; padding: 10px 12px;
+    border-radius: 8px; color: #c5cde0; font-size: 13.5px; font-weight: 500;
+    white-space: nowrap; transition: background .15s ease, color .15s ease; text-decoration: none;
+  }
+  .rail-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .rail-item.active {
+    background: linear-gradient(90deg, #1d4ed8, #2563eb); color: #fff;
+    box-shadow: 0 4px 12px rgba(37,99,235,.32);
+  }
+  .nav-rail.collapsed .rail-item { justify-content: center; padding: 10px 0; }
+  .rail-icon { width: 20px; height: 20px; flex-shrink: 0; display: inline-grid; place-items: center; }
+  .rail-icon svg {
+    width: 18px; height: 18px; stroke: currentColor; fill: none;
+    stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .rail-footer { padding: 10px 8px; border-top: 1px solid var(--border); }
+  .rail-toggle {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 8px 10px; background: rgba(255,255,255,.04); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--muted); font-size: 12.5px;
+  }
+  .rail-toggle:hover { color: var(--text); background: var(--card-hover); }
+  .rail-toggle svg {
+    width: 16px; height: 16px; stroke: currentColor; fill: none;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease;
+  }
+  .nav-rail.collapsed .rail-toggle svg { transform: rotate(180deg); }
+
+  /* Middle Column: Rule Groups (ordered top to bottom) */
+  .sidebar {
+    width: 345px; flex-shrink: 0; background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+  }
+  .add-box {
+    padding: 13px 15px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,.12);
+  }
+  .add-box h3 {
+    margin: 0 0 9px; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .order-hint { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .field { margin-bottom: 8px; }
+  .add-row { display: flex; gap: 8px; }
+  .add-row > * { flex: 1; }
+
+  .list-header {
+    padding: 9px 15px 6px; font-size: 12px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .group-list {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 4px 11px 16px;
+    display: flex; flex-direction: column; gap: 7px;
+    scrollbar-width: thin; scrollbar-color: #464e6b #181a23;
+  }
+  .group-list::-webkit-scrollbar,
+  .right-scroll::-webkit-scrollbar { width: 9px; height: 9px; }
+  .group-list::-webkit-scrollbar-track,
+  .right-scroll::-webkit-scrollbar-track { background: #161822; }
+  .group-list::-webkit-scrollbar-thumb,
+  .right-scroll::-webkit-scrollbar-thumb {
+    background: #3d4460; border-radius: 999px; border: 2px solid #161822;
+  }
+  .group-list::-webkit-scrollbar-thumb:hover,
+  .right-scroll::-webkit-scrollbar-thumb:hover { background: #556085; }
+
+  .rg-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 11px;
+    cursor: pointer; transition: all .15s ease;
+  }
+  .rg-item:hover { border-color: var(--border-light); background: var(--card-hover); }
+  .rg-item.active {
+    border-color: var(--primary-border);
+    background: linear-gradient(135deg, rgba(37,99,235,.22), rgba(30,32,44,.95));
+  }
+  .rg-item.disabled { opacity: .55; }
+  .rg-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rg-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .prio-pill {
+    font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px;
+    background: rgba(255,255,255,.07); color: #cbd5e1; flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .prio-pill.dns { background: var(--purple-bg); color: var(--purple); }
+  .rg-name {
+    font-weight: 600; font-size: 13.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rg-meta {
+    margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11.5px; color: var(--muted);
+  }
+  .rg-meta-right {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  .rg-meta-right button {
+    font-size: 11px; padding: 1px 7px; border-radius: 5px; line-height: 1.4;
+  }
+
+  .badge {
+    font-size: 11px; padding: 1px 7px; border-radius: 5px;
+    border: 1px solid var(--border); color: var(--muted); flex-shrink: 0;
+  }
+  .badge.blue { color: #93c5fd; background: var(--primary-bg); border-color: var(--primary-border); }
+  .badge.green { color: #86efac; background: var(--green-bg); border-color: rgba(34,197,94,.35); }
+  .badge.amber { color: #fcd34d; background: var(--amber-bg); border-color: rgba(245,158,11,.35); }
+  .badge.purple { color: #c4b5fd; background: var(--purple-bg); border-color: rgba(167,139,250,.35); }
+
+  /* Toggle Switch */
+  .switch {
+    position: relative; display: inline-block; width: 34px; height: 19px; flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; cursor: pointer;
+    background: #33394f; border-radius: 999px; transition: .18s ease;
+  }
+  .slider::before {
+    content: ""; position: absolute; left: 2px; top: 2px;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: #cbd5e1; transition: .18s ease;
+  }
+  .switch input:checked + .slider { background: #2563eb; }
+  .switch input:checked + .slider::before { transform: translateX(15px); background: #fff; }
+
+  /* Right Main: Rule Items Table */
+  .main {
+    flex: 1; min-width: 0; min-height: 0; height: 100%;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--border);
+    background: var(--sidebar); flex-shrink: 0;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .toolbar-title { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .search-input { width: 230px; padding: 6px 10px; font-size: 13px; }
+
+  .right-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #464e6b #181a23;
+    padding: 14px 18px 28px;
+  }
+
+  .desc-banner {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 15px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .desc-text { font-size: 12.5px; color: var(--muted); }
+
+  .section-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 12px;
+  }
+  .section-title {
+    font-size: 13px; font-weight: 600; margin: 0 0 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .add-url-bar {
+    display: grid; grid-template-columns: 170px 1fr 95px auto; gap: 8px; align-items: center;
+    margin-bottom: 10px;
+  }
+  @media (max-width: 1180px) {
+    .add-url-bar { grid-template-columns: 1fr 1fr; }
+  }
+  .url-list { display: flex; flex-direction: column; gap: 7px; }
+  .url-item {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 11px;
+  }
+  .url-item.item-off { opacity: .52; }
+  .url-item-left { min-width: 0; flex: 1; }
+  .url-item-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .url-item-link {
+    margin-top: 2px; font-size: 11.5px; color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    word-break: break-all;
+  }
+  .url-item-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .url-item-right button { padding: 3px 8px; font-size: 11.5px; }
+
+  .add-rule-bar {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 12px;
+    display: grid; grid-template-columns: 175px 1fr 180px auto; gap: 8px; align-items: center;
+  }
+  @media (max-width: 1180px) {
+    .add-rule-bar { grid-template-columns: 1fr 1fr; }
+  }
+  .filter-pills {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+  }
+  .fpill {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+  }
+  .fpill.active {
+    background: var(--primary-bg); border-color: var(--primary-border); color: #93c5fd; font-weight: 600;
+  }
+
+  .table-wrap {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td {
+    padding: 6px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.05);
+    font-size: 12.5px; line-height: 1.35; vertical-align: middle;
+  }
+  th {
+    background: rgba(0,0,0,.22); color: var(--muted); font-weight: 600; font-size: 11.5px;
+    padding: 7px 10px;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.025); }
+  tr.item-off td { opacity: .5; }
+  .cell-ellipsis {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .builtin-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .builtin-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .builtin-label { color: var(--muted); width: 96px; flex-shrink: 0; }
+  .url-box {
+    flex: 1; min-width: 200px; background: #151720; border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; color: #93c5fd; word-break: break-all;
+  }
+
+  .empty-state { padding: 34px 14px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; z-index: 90;
+    background: #272b3b; border: 1px solid var(--border-light); color: var(--text);
+    padding: 10px 14px; border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.45);
+    font-size: 13px; display: none; max-width: 380px;
+  }
+  .toast.show { display: block; }
+  .toast.error { border-color: rgba(239,68,68,.55); color: #fecaca; }
+
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(10,12,18,.82); backdrop-filter: blur(4px);
+    display: none; place-items: center; padding: 16px;
+  }
+  .modal-mask.show { display: grid; }
+  .modal {
+    width: 100%; max-width: 440px; background: var(--sidebar);
+    border: 1px solid var(--border-light); border-radius: 12px; padding: 20px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  }
+  .modal h2 { margin: 0 0 6px; font-size: 17px; }
+  .modal p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+  .modal-err { color: #fca5a5; font-size: 12.5px; margin: 8px 0; min-height: 18px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .modal-actions button { flex: 1; }
+
+  @media (max-width: 960px) {
+    .app { flex-direction: column; height: auto; min-height: 100vh; overflow: visible; }
+    .nav-rail, .nav-rail.collapsed {
+      width: 100%; height: auto; flex-direction: row; align-items: center;
+      border-right: none; border-bottom: 1px solid var(--border);
+    }
+    .rail-brand { border-bottom: none; padding: 0 12px; }
+    .rail-menu { flex-direction: row; padding: 6px 8px; }
+    .rail-footer { display: none; }
+    .nav-rail.collapsed .rail-label { display: inline; }
+    .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Far-left Collapsible Navigation Rail -->
+  <nav class="nav-rail" id="navRail" aria-label="主导航">
+    <div class="rail-brand">
+      <div class="brand-logo">C</div>
+      <div class="brand-text">
+        <div class="brand-title">NEU Verge</div>
+        <div class="brand-sub">代理控制台</div>
+      </div>
+    </div>
+
+    <div class="rail-menu">
+      <a class="rail-item" id="navHubLink" href="#" title="订阅节点台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+        </span>
+        <span class="rail-label">订阅节点台</span>
+      </a>
+      <a class="rail-item active" id="navRulesLink" href="#" title="规则控制台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>
+        </span>
+        <span class="rail-label">规则控制台</span>
+      </a>
+      <a class="rail-item" id="navProfilesLink" href="#" title="聚合订阅">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <span class="rail-label">聚合订阅</span>
+      </a>
+      <a class="rail-item" id="backPageLink" href="#" title="流量控制台">
+        <span class="rail-icon">
+          <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>
+        </span>
+        <span class="rail-label">流量控制台</span>
+      </a>
+    </div>
+
+    <div class="rail-footer">
+      <button type="button" class="rail-toggle" id="railToggleBtn" title="收起/展开侧边栏">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <span class="rail-label">收起菜单</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Middle Panel: Priority-ordered Rule Groups -->
+  <aside class="sidebar">
+    <div class="add-box">
+      <h3>
+        <span>新增自定义规则组</span>
+        <span class="order-hint">按顺序从上到下匹配</span>
+      </h3>
+      <form id="addGroupForm">
+        <div class="field">
+          <input id="newGroupName" type="text" maxlength="48" placeholder="规则组名称（如：X 专用 / AI 专用）" required>
+        </div>
+        <div class="add-row">
+          <select id="newGroupCat" title="插入的优先级位置">
+            <option value="specific">位置：特定代理组（#4）</option>
+            <option value="optional">位置：自定义可选组（#6）</option>
+            <option value="direct">位置：直连补充组（#2）</option>
+            <option value="default_proxy">位置：本机代理补充（#5）</option>
+          </select>
+          <button type="submit" class="primary" style="flex:0 0 auto">+ 添加</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-header">
+      <span>规则组列表（默认组不可删，均可开关）</span>
+      <span id="groupCountBadge">0 组</span>
+    </div>
+    <div class="group-list" id="groupList"></div>
+  </aside>
+
+  <!-- Right Panel: Selected Rule Group Table -->
+  <main class="main">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span class="toolbar-title" id="activeGroupTitle">规则列表</span>
+        <span class="badge blue" id="activeGroupBadge">0 条</span>
+      </div>
+      <div class="toolbar-right">
+        <input id="searchBox" class="search-input" type="search" placeholder="搜索域名 / 应用名 / 备注...">
+        <button type="button" id="batchImportBtn" style="display:none">📋 批量导入</button>
+      </div>
+    </div>
+    <div class="right-scroll" id="rightPane"></div>
+  </main>
+</div>
+
+<!-- Batch Import Modal -->
+<div class="modal-mask" id="batchMask">
+  <div class="modal">
+    <h2>批量导入规则</h2>
+    <p>每行一条，支持标准格式（如 <code>DOMAIN-SUFFIX,x.com</code>、<code>PROCESS-NAME,QQ.exe</code>、<code>IP-CIDR,202.118.0.0/19</code>），自动忽略 <code>#</code> 注释行与重复项。</p>
+    <form id="batchForm">
+      <div class="field">
+        <textarea id="batchTextarea" rows="8" placeholder="DOMAIN-SUFFIX,x.com&#10;PROCESS-NAME,com.twitter.android&#10;IP-CIDR,202.118.0.0/19"></textarea>
+      </div>
+      <div class="modal-err" id="batchErr"></div>
+      <div class="modal-actions">
+        <button type="button" id="batchCancelBtn">取消</button>
+        <button type="submit" class="primary" id="batchSaveBtn">导入</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Rename Group Modal -->
+<div class="modal-mask" id="renameMask">
+  <div class="modal">
+    <h2>修改规则组名称</h2>
+    <p>为该规则组设置新名称（1-48 个字符），会同步更新到聚合订阅和生成的 Mihomo 策略组名。</p>
+    <form id="renameForm">
+      <div class="field"><input id="renameInput" type="text" maxlength="48" required></div>
+      <div class="modal-err" id="renameErr"></div>
+      <div class="modal-actions">
+        <button type="button" id="renameCancelBtn">取消</button>
+        <button type="submit" class="primary" id="renameSaveBtn">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete Group Confirm Modal -->
+<div class="modal-mask" id="deleteMask">
+  <div class="modal">
+    <h2>确认删除规则组</h2>
+    <p id="deleteConfirmText">确定删除该自定义规则组及其全部规则吗？</p>
+    <div class="modal-actions">
+      <button type="button" id="deleteCancelBtn">取消</button>
+      <button type="button" class="danger" id="deleteConfirmBtn">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- Login Modal -->
+<div class="modal-mask" id="loginMask">
+  <div class="modal">
+    <h2>管理员登录</h2>
+    <p>请输入流量管理控制台的管理员账号与密码。</p>
+    <form id="loginForm">
+      <div class="field"><input id="loginUser" type="text" placeholder="管理员用户名" required></div>
+      <div class="field"><input id="loginPass" type="password" placeholder="管理员密码" required></div>
+      <div class="modal-err" id="loginErr"></div>
+      <button type="submit" class="primary" style="width:100%">登录</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const pathParts = window.location.pathname.split("/").filter(Boolean);
+  const token = pathParts.length >= 2 ? pathParts[1] : "";
+  const baseApi = `/user/${token}/api`;
+  document.getElementById("navHubLink").href = `/user/${token}/hub`;
+  document.getElementById("navRulesLink").href = `/user/${token}/rules`;
+  document.getElementById("navProfilesLink").href = `/user/${token}/profiles`;
+  document.getElementById("backPageLink").href = `/user/${token}/page`;
+
+  // Collapsible nav rail (shared state with sub-hub.html)
+  const navRailEl = document.getElementById("navRail");
+  const RAIL_STORAGE_KEY = "neu_verge_rail_collapsed";
+  if (localStorage.getItem(RAIL_STORAGE_KEY) === "1") {
+    navRailEl.classList.add("collapsed");
+  }
+  document.getElementById("railToggleBtn").onclick = () => {
+    const collapsed = navRailEl.classList.toggle("collapsed");
+    try { localStorage.setItem(RAIL_STORAGE_KEY, collapsed ? "1" : "0"); } catch (_) {}
+  };
+
+  let groups = [];
+  let activeGroupId = null;
+  let searchQuery = "";
+  let typeFilter = "ALL";
+  let pendingRenameId = null;
+  let pendingDeleteId = null;
+
+  const groupListEl = document.getElementById("groupList");
+  const rightPaneEl = document.getElementById("rightPane");
+  const toastEl = document.getElementById("toast");
+  const loginMask = document.getElementById("loginMask");
+  const batchMask = document.getElementById("batchMask");
+  const renameMask = document.getElementById("renameMask");
+  const deleteMask = document.getElementById("deleteMask");
+
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    toastEl.textContent = msg;
+    toastEl.className = "toast show" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.className = "toast"; }, 3200);
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {}
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function apiFetch(path, opts = {}) {
+    const method = (opts.method || "GET").toUpperCase();
+    const headers = Object.assign({}, opts.headers || {});
+    if (method !== "GET") {
+      headers["X-SB-Admin"] = "1";
+      if (!headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+    }
+    const resp = await fetch(`${baseApi}${path}`, {
+      credentials: "same-origin",
+      ...opts,
+      method,
+      headers,
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const err = new Error(data.error || `请求失败 (${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function kindBadge(g) {
+    if (g.kind === "dns_ruleset") return `<span class="badge purple">DNS 规则集</span>`;
+    if (g.kind === "ruleset") return `<span class="badge amber">内置规则集</span>`;
+    if (g.kind === "match") return `<span class="badge green">兜底规则</span>`;
+    const linkItemsCount = (g.urls || []).reduce((acc, u) => acc + (u.enabled ? (u.item_count || 0) : 0), 0);
+    const totalCount = (g.item_count || 0) + linkItemsCount;
+    const parts = [];
+    if (g.url_count > 0) parts.push(`${g.url_count} 链接`);
+    parts.push(`${totalCount} 条`);
+    const summary = parts.join(" · ");
+    return g.is_builtin
+      ? `<span class="badge blue">${summary}</span>`
+      : `<span class="badge green">自定义 · ${summary}</span>`;
+  }
+
+  function ruleTypeLabel(t) {
+    const map = {
+      "DOMAIN-SUFFIX": "域名后缀",
+      "DOMAIN": "完整域名",
+      "DOMAIN-KEYWORD": "域名关键词",
+      "PROCESS-NAME": "应用 / 进程",
+      "IP-CIDR": "IPv4 网段",
+      "IP-CIDR6": "IPv6 网段",
+    };
+    return map[t] || t;
+  }
+
+  function renderSidebar() {
+    document.getElementById("groupCountBadge").textContent = `${groups.length} 组`;
+    groupListEl.innerHTML = "";
+    let seq = 0;
+    for (const g of groups) {
+      const isDns = g.kind === "dns_ruleset";
+      const orderTag = isDns ? "DNS" : `#${++seq}`;
+      const div = document.createElement("div");
+      div.className = "rg-item"
+        + (g.id === activeGroupId ? " active" : "")
+        + (!g.enabled ? " disabled" : "");
+      div.onclick = () => {
+        activeGroupId = g.id;
+        typeFilter = "ALL";
+        renderSidebar();
+        renderRight();
+        rightPaneEl.scrollTop = 0;
+      };
+
+      div.innerHTML = `
+        <div class="rg-top">
+          <div class="rg-title-wrap">
+            <span class="prio-pill ${isDns ? "dns" : ""}">${orderTag}</span>
+            <span class="rg-name" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</span>
+          </div>
+          <label class="switch" title="${g.enabled ? "点击关闭该规则组" : "点击开启该规则组"}">
+            <input type="checkbox" ${g.enabled ? "checked" : ""}>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="rg-meta">
+          ${kindBadge(g)}
+          <div class="rg-meta-right">
+            <button type="button" data-act="rename">改名</button>
+            ${g.is_builtin ? `<span>默认内置</span>` : `<button type="button" class="danger" data-act="delete">删除</button>`}
+          </div>
+        </div>
+      `;
+
+      const sw = div.querySelector(".switch");
+      sw.onclick = (ev) => ev.stopPropagation();
+      const cb = div.querySelector('input[type="checkbox"]');
+      cb.onchange = async () => {
+        try {
+          const data = await apiFetch(`/rules/groups/${g.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ enabled: cb.checked }),
+          });
+          groups = data.groups || groups;
+          renderSidebar();
+          renderRight();
+          showToast(`已${cb.checked ? "开启" : "关闭"}「${g.name}」`);
+        } catch (err) {
+          cb.checked = !cb.checked;
+          showToast(err.message, true);
+        }
+      };
+
+      div.querySelectorAll("button[data-act]").forEach(btn => {
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          if (btn.dataset.act === "rename") {
+            pendingRenameId = g.id;
+            document.getElementById("renameInput").value = g.name;
+            document.getElementById("renameErr").textContent = "";
+            renameMask.classList.add("show");
+            setTimeout(() => document.getElementById("renameInput").focus(), 30);
+          } else if (btn.dataset.act === "delete") {
+            pendingDeleteId = g.id;
+            document.getElementById("deleteConfirmText").textContent = `确定要删除自定义规则组「${g.name}」及其全部 ${g.item_count} 条规则吗？`;
+            deleteMask.classList.add("show");
+          }
+        };
+      });
+
+      groupListEl.appendChild(div);
+    }
+  }
+
+  function renderRight() {
+    rightPaneEl.innerHTML = "";
+    const g = groups.find(x => x.id === activeGroupId) || groups[0];
+    const batchBtn = document.getElementById("batchImportBtn");
+    if (!g) {
+      document.getElementById("activeGroupTitle").textContent = "规则列表";
+      document.getElementById("activeGroupBadge").textContent = "0 条";
+      batchBtn.style.display = "none";
+      rightPaneEl.innerHTML = `<div class="empty-state">暂无规则组</div>`;
+      return;
+    }
+    activeGroupId = g.id;
+    document.getElementById("activeGroupTitle").textContent = g.name;
+    batchBtn.style.display = g.kind === "manual" ? "" : "none";
+
+    // Builtin remote ruleset or MATCH group view
+    if (g.kind !== "manual") {
+      document.getElementById("activeGroupBadge").textContent = g.enabled ? "已开启" : "已关闭";
+      const card = document.createElement("div");
+      card.className = "builtin-card";
+      const stageText = g.kind === "dns_ruleset"
+        ? "DNS 解析阶段（fake-ip-filter）"
+        : (g.kind === "match" ? "最终兜底匹配（MATCH）" : "规则顺序匹配阶段（RULE-SET）");
+      card.innerHTML = `
+        <div class="builtin-row">
+          <span class="builtin-label">规则说明</span>
+          <span>${escapeHtml(g.description || "内置规则集")}</span>
+        </div>
+        <div class="builtin-row">
+          <span class="builtin-label">生效阶段</span>
+          <span class="badge blue">${stageText}</span>
+          ${g.no_resolve ? `<span class="badge amber">no-resolve（不触发域名 DNS）</span>` : ""}
+        </div>
+        <div class="builtin-row">
+          <span class="builtin-label">当前状态</span>
+          <span class="badge ${g.enabled ? "green" : ""}">${g.enabled ? "已启用" : "已停用"}</span>
+          <span class="desc-text">（可在左侧列表中随时切换开关；默认内置组不可删除）</span>
+        </div>
+        ${g.ruleset_url ? `
+          <div class="builtin-row">
+            <span class="builtin-label">规则集地址</span>
+            <div class="url-box">${escapeHtml(g.ruleset_url)}</div>
+            <button type="button" id="copyRulesetUrlBtn">复制链接</button>
+          </div>
+          <div class="builtin-row">
+            <span class="builtin-label">规则格式</span>
+            <span class="mono">${escapeHtml(g.ruleset_format || "mrs")}</span>
+          </div>
+        ` : ""}
+      `;
+      rightPaneEl.appendChild(card);
+      const copyBtn = card.querySelector("#copyRulesetUrlBtn");
+      if (copyBtn) {
+        copyBtn.onclick = async () => {
+          const ok = await copyText(g.ruleset_url);
+          showToast(ok ? "已复制规则集地址" : "复制失败，请手动复制", !ok);
+        };
+      }
+      return;
+    }
+
+    // Manual rule group view: combine manual items + fetched items from enabled subscription links
+    const urls = g.urls || [];
+    const q = searchQuery.trim().toLowerCase();
+    const combinedItems = [];
+    for (const it of g.items) {
+      combinedItems.push({ ...it, source_type: "manual", source_name: "手动" });
+    }
+    for (const u of urls) {
+      if (!u.enabled) continue;
+      for (const uit of (u.items || [])) {
+        combinedItems.push({
+          id: null,
+          rule_type: uit.rule_type,
+          value: uit.value,
+          note: uit.note || "",
+          enabled: true,
+          source_type: "url",
+          source_name: u.name || "远程链接",
+        });
+      }
+    }
+
+    let items = combinedItems.slice();
+    if (typeFilter === "DOMAIN") {
+      items = items.filter(it => it.rule_type.startsWith("DOMAIN"));
+    } else if (typeFilter === "PROCESS") {
+      items = items.filter(it => it.rule_type === "PROCESS-NAME");
+    } else if (typeFilter === "IP") {
+      items = items.filter(it => it.rule_type.startsWith("IP-CIDR"));
+    }
+    if (q) {
+      items = items.filter(it =>
+        it.value.toLowerCase().includes(q) ||
+        it.rule_type.toLowerCase().includes(q) ||
+        (it.note || "").toLowerCase().includes(q) ||
+        (it.source_name || "").toLowerCase().includes(q)
+      );
+    }
+    document.getElementById("activeGroupBadge").textContent = q || typeFilter !== "ALL"
+      ? `${items.length} / ${combinedItems.length} 条`
+      : `${combinedItems.length} 条`;
+
+    // Description banner
+    const banner = document.createElement("div");
+    banner.className = "desc-banner";
+    banner.innerHTML = `
+      <span class="desc-text">${escapeHtml(g.description || "手动维护的规则表")}</span>
+      <span class="badge ${g.enabled ? "green" : ""}">${g.enabled ? "本组已开启" : "本组已关闭"}</span>
+    `;
+    rightPaneEl.appendChild(banner);
+
+    // Remote Rule Subscription Links section
+    const urlCard = document.createElement("div");
+    urlCard.className = "section-card";
+    urlCard.innerHTML = `
+      <div class="section-title">
+        <span>规则订阅链接（添加后自动拉取并在下方展示全部规则）</span>
+        <span class="badge blue">${urls.length} 个链接</span>
+      </div>
+      <form class="add-url-bar">
+        <input id="ruleUrlNameInp" type="text" maxlength="64" placeholder="名称（可选，如 direct.list）">
+        <input id="ruleUrlInp" type="url" placeholder="粘贴规则订阅链接 https://...（自动转换 GitHub blob 为 raw）" required>
+        <select id="ruleUrlFmtSel" title="规则格式">
+          <option value="">自动识别</option>
+          <option value="yaml">yaml</option>
+          <option value="text">text/list</option>
+          <option value="mrs">mrs</option>
+        </select>
+        <button type="submit" class="primary" id="addRuleUrlBtn">+ 添加链接</button>
+      </form>
+      <div class="url-list"></div>
+    `;
+    urlCard.querySelector("form").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const nameVal = urlCard.querySelector("#ruleUrlNameInp").value.trim();
+      const urlVal = urlCard.querySelector("#ruleUrlInp").value.trim();
+      const fmtVal = urlCard.querySelector("#ruleUrlFmtSel").value;
+      const submitBtn = urlCard.querySelector("#addRuleUrlBtn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "拉取中...";
+      try {
+        const data = await apiFetch(`/rules/groups/${g.id}/urls`, {
+          method: "POST",
+          body: JSON.stringify({ name: nameVal, url: urlVal, format: fmtVal }),
+        });
+        groups = data.groups || groups;
+        renderSidebar();
+        renderRight();
+        showToast(
+          data.last_error
+            ? `已保存链接，但拉取失败：${data.last_error}`
+            : `已添加链接，解析出 ${data.fetched_count || 0} 条规则`,
+          !!data.last_error
+        );
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "+ 添加链接";
+      }
+    };
+    const urlListEl = urlCard.querySelector(".url-list");
+    if (urls.length === 0) {
+      urlListEl.innerHTML = `<div class="desc-text" style="padding:4px 2px">暂无规则订阅链接，可在上方粘贴添加。</div>`;
+    } else {
+      for (const u of urls) {
+        const uDiv = document.createElement("div");
+        uDiv.className = "url-item" + (u.enabled ? "" : " item-off");
+        uDiv.innerHTML = `
+          <div class="url-item-left">
+            <div class="url-item-name">
+              <span>${escapeHtml(u.name || "远程规则集")}</span>
+              <span class="badge">${escapeHtml(u.format || "yaml")}</span>
+              <span class="badge blue">${u.item_count || 0} 条</span>
+            </div>
+            <div class="url-item-link">${escapeHtml(u.url)}</div>
+            ${u.last_error ? `<div style="margin-top:4px;font-size:11.5px;color:#fca5a5">${escapeHtml(u.last_error)}</div>` : ""}
+          </div>
+          <div class="url-item-right">
+            <button type="button" data-uact="refresh">刷新</button>
+            <button type="button" data-uact="copy">复制</button>
+            <label class="switch" title="${u.enabled ? "停用该链接" : "启用该链接"}">
+              <input type="checkbox" ${u.enabled ? "checked" : ""}>
+              <span class="slider"></span>
+            </label>
+            <button type="button" class="danger" data-uact="del">删除</button>
+          </div>
+        `;
+        uDiv.querySelector('[data-uact="refresh"]').onclick = async (ev) => {
+          const btn = ev.currentTarget;
+          btn.disabled = true;
+          btn.textContent = "拉取中...";
+          try {
+            const data = await apiFetch(`/rules/urls/${u.id}/refresh`, { method: "POST" });
+            groups = data.groups || groups;
+            renderSidebar();
+            renderRight();
+            showToast(
+              data.last_error
+                ? `刷新失败：${data.last_error}`
+                : `已刷新「${u.name}」，解析出 ${data.fetched_count || 0} 条规则`,
+              !!data.last_error
+            );
+          } catch (err) {
+            showToast(err.message, true);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "刷新";
+          }
+        };
+        uDiv.querySelector('[data-uact="copy"]').onclick = async () => {
+          const ok = await copyText(u.url);
+          showToast(ok ? "已复制规则链接" : "复制失败，请手动复制", !ok);
+        };
+        const ucb = uDiv.querySelector('input[type="checkbox"]');
+        ucb.onchange = async () => {
+          try {
+            const data = await apiFetch(`/rules/urls/${u.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({ enabled: ucb.checked }),
+            });
+            groups = data.groups || groups;
+            renderSidebar();
+            renderRight();
+          } catch (err) {
+            ucb.checked = !ucb.checked;
+            showToast(err.message, true);
+          }
+        };
+        uDiv.querySelector('[data-uact="del"]').onclick = async () => {
+          try {
+            const data = await apiFetch(`/rules/urls/${u.id}`, { method: "DELETE" });
+            groups = data.groups || groups;
+            renderSidebar();
+            renderRight();
+            showToast("已删除规则订阅链接");
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        };
+        urlListEl.appendChild(uDiv);
+      }
+    }
+    rightPaneEl.appendChild(urlCard);
+
+    // Add single rule form
+    const addBar = document.createElement("form");
+    addBar.className = "add-rule-bar";
+    addBar.innerHTML = `
+      <select id="ruleTypeSel">
+        <option value="DOMAIN-SUFFIX">DOMAIN-SUFFIX（域名后缀）</option>
+        <option value="DOMAIN">DOMAIN（完整域名）</option>
+        <option value="DOMAIN-KEYWORD">DOMAIN-KEYWORD（关键词）</option>
+        <option value="PROCESS-NAME">PROCESS-NAME（应用/包名）</option>
+        <option value="IP-CIDR">IP-CIDR（IPv4 网段）</option>
+        <option value="IP-CIDR6">IP-CIDR6（IPv6 网段）</option>
+      </select>
+      <input id="ruleValInp" type="text" placeholder="输入域名 / 应用名 / 安卓包名 / 网段（如 x.com、QQ.exe）" required>
+      <input id="ruleNoteInp" type="text" maxlength="120" placeholder="备注（可选）">
+      <button type="submit" class="primary">+ 添加规则</button>
+    `;
+    addBar.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const rtype = addBar.querySelector("#ruleTypeSel").value;
+      const valEl = addBar.querySelector("#ruleValInp");
+      const noteEl = addBar.querySelector("#ruleNoteInp");
+      try {
+        const data = await apiFetch(`/rules/groups/${g.id}/items`, {
+          method: "POST",
+          body: JSON.stringify({
+            rule_type: rtype,
+            value: valEl.value.trim(),
+            note: noteEl.value.trim(),
+          }),
+        });
+        groups = data.groups || groups;
+        renderSidebar();
+        renderRight();
+        showToast("已添加规则");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    };
+    rightPaneEl.appendChild(addBar);
+
+    // Filter pills
+    const pills = document.createElement("div");
+    pills.className = "filter-pills";
+    const filterDefs = [
+      ["ALL", "全部"],
+      ["DOMAIN", "域名"],
+      ["PROCESS", "应用 / 进程 / 包名"],
+      ["IP", "IP 网段"],
+    ];
+    for (const [k, label] of filterDefs) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "fpill" + (typeFilter === k ? " active" : "");
+      b.textContent = label;
+      b.onclick = () => { typeFilter = k; renderRight(); };
+      pills.appendChild(b);
+    }
+    rightPaneEl.appendChild(pills);
+
+    // Rule items table (NO target strategy column)
+    const wrap = document.createElement("div");
+    wrap.className = "table-wrap";
+    if (items.length === 0) {
+      wrap.innerHTML = `<div class="empty-state">${q || typeFilter !== "ALL" ? "没有匹配的规则条目" : "当前规则组暂无条目，可在上方添加或点右上角「批量导入」。"}</div>`;
+      rightPaneEl.appendChild(wrap);
+      return;
+    }
+
+    const table = document.createElement("table");
+    table.innerHTML = `
+      <thead>
+        <tr>
+          <th style="width:42px">#</th>
+          <th style="width:118px">来源</th>
+          <th style="width:116px">规则类型</th>
+          <th>匹配值（域名 / 应用名 / 包名 / 网段）</th>
+          <th style="width:185px">备注</th>
+          <th style="width:60px">开关</th>
+          <th style="width:62px">操作</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    `;
+    const tbody = table.querySelector("tbody");
+    items.forEach((it, idx) => {
+      const tr = document.createElement("tr");
+      if (!it.enabled) tr.className = "item-off";
+      const isManual = it.source_type === "manual";
+      tr.innerHTML = `
+        <td style="color:var(--muted)">${idx + 1}</td>
+        <td class="cell-ellipsis" title="${escapeHtml(it.source_name)}"><span class="badge ${isManual ? "green" : "purple"}">${escapeHtml(it.source_name)}</span></td>
+        <td class="cell-ellipsis"><span class="badge blue" title="${escapeHtml(it.rule_type)}">${escapeHtml(ruleTypeLabel(it.rule_type))}</span></td>
+        <td class="mono" title="${escapeHtml(it.value)}">${escapeHtml(it.value)}</td>
+        <td class="cell-ellipsis" style="color:var(--muted)" title="${escapeHtml(it.note || "")}">${escapeHtml(it.note || "-")}</td>
+        <td>
+          ${isManual ? `
+            <label class="switch">
+              <input type="checkbox" ${it.enabled ? "checked" : ""}>
+              <span class="slider"></span>
+            </label>
+          ` : `<span style="color:var(--muted);font-size:11.5px">随链接</span>`}
+        </td>
+        <td>${isManual ? `<button type="button" class="danger" style="padding:2px 7px;font-size:11.5px">删除</button>` : `<span style="color:var(--muted);font-size:11.5px">-</span>`}</td>
+      `;
+      if (isManual) {
+        const cb = tr.querySelector('input[type="checkbox"]');
+        cb.onchange = async () => {
+          try {
+            const data = await apiFetch(`/rules/items/${it.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({ enabled: cb.checked }),
+            });
+            groups = data.groups || groups;
+            renderRight();
+          } catch (err) {
+            cb.checked = !cb.checked;
+            showToast(err.message, true);
+          }
+        };
+        tr.querySelector("button.danger").onclick = async () => {
+          try {
+            const data = await apiFetch(`/rules/items/${it.id}`, { method: "DELETE" });
+            groups = data.groups || groups;
+            renderSidebar();
+            renderRight();
+            showToast("已删除规则");
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        };
+      }
+      tbody.appendChild(tr);
+    });
+    wrap.appendChild(table);
+    rightPaneEl.appendChild(wrap);
+  }
+
+  async function loadGroups() {
+    try {
+      const data = await apiFetch("/rules/groups");
+      groups = data.groups || [];
+      if (activeGroupId === null || !groups.some(x => x.id === activeGroupId)) {
+        const defaultDirect = groups.find(x => x.slug === "direct-manual") || groups[0];
+        activeGroupId = defaultDirect ? defaultDirect.id : null;
+      }
+      renderSidebar();
+      renderRight();
+    } catch (err) {
+      if (err.status === 401) {
+        loginMask.classList.add("show");
+      } else {
+        showToast(err.message, true);
+      }
+    }
+  }
+
+  // Events
+  document.getElementById("addGroupForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const nameEl = document.getElementById("newGroupName");
+    const catEl = document.getElementById("newGroupCat");
+    try {
+      const data = await apiFetch("/rules/groups", {
+        method: "POST",
+        body: JSON.stringify({ name: nameEl.value.trim(), category: catEl.value }),
+      });
+      const createdName = nameEl.value.trim();
+      groups = data.groups || groups;
+      const created = groups.find(x => x.name === createdName);
+      if (created) activeGroupId = created.id;
+      nameEl.value = "";
+      renderSidebar();
+      renderRight();
+      showToast(`已新增规则组「${createdName}」`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  document.getElementById("searchBox").oninput = (ev) => {
+    searchQuery = ev.target.value;
+    renderRight();
+  };
+
+  document.getElementById("batchImportBtn").onclick = () => {
+    document.getElementById("batchTextarea").value = "";
+    document.getElementById("batchErr").textContent = "";
+    batchMask.classList.add("show");
+    setTimeout(() => document.getElementById("batchTextarea").focus(), 30);
+  };
+  document.getElementById("batchCancelBtn").onclick = () => batchMask.classList.remove("show");
+  document.getElementById("batchForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const lines = document.getElementById("batchTextarea").value.split(/\r?\n/).filter(l => l.trim());
+    if (!lines.length) return;
+    const btn = document.getElementById("batchSaveBtn");
+    btn.disabled = true;
+    try {
+      const data = await apiFetch(`/rules/groups/${activeGroupId}/items`, {
+        method: "POST",
+        body: JSON.stringify({ lines }),
+      });
+      groups = data.groups || groups;
+      batchMask.classList.remove("show");
+      renderSidebar();
+      renderRight();
+      showToast(`批量导入完成：新增 ${data.added || 0} 条，跳过重复 ${data.skipped || 0} 条`);
+    } catch (err) {
+      document.getElementById("batchErr").textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  document.getElementById("renameCancelBtn").onclick = () => {
+    renameMask.classList.remove("show");
+    pendingRenameId = null;
+  };
+  document.getElementById("renameForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (pendingRenameId == null) return;
+    const errEl = document.getElementById("renameErr");
+    errEl.textContent = "";
+    try {
+      const data = await apiFetch(`/rules/groups/${pendingRenameId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: document.getElementById("renameInput").value.trim() }),
+      });
+      groups = data.groups || groups;
+      renameMask.classList.remove("show");
+      pendingRenameId = null;
+      renderSidebar();
+      renderRight();
+      showToast("已修改规则组名称");
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  };
+
+  document.getElementById("deleteCancelBtn").onclick = () => {
+    deleteMask.classList.remove("show");
+    pendingDeleteId = null;
+  };
+  document.getElementById("deleteConfirmBtn").onclick = async () => {
+    if (pendingDeleteId == null) return;
+    try {
+      const data = await apiFetch(`/rules/groups/${pendingDeleteId}`, { method: "DELETE" });
+      groups = data.groups || groups;
+      if (activeGroupId === pendingDeleteId) activeGroupId = null;
+      deleteMask.classList.remove("show");
+      pendingDeleteId = null;
+      if (groups.length && activeGroupId === null) activeGroupId = groups[0].id;
+      renderSidebar();
+      renderRight();
+      showToast("已删除自定义规则组");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  document.getElementById("loginForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const errEl = document.getElementById("loginErr");
+    errEl.textContent = "";
+    try {
+      await apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: document.getElementById("loginUser").value.trim(),
+          password: document.getElementById("loginPass").value,
+        }),
+      });
+      loginMask.classList.remove("show");
+      await loadGroups();
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  };
+
+  // Init
+  (async () => {
+    try {
+      const auth = await apiFetch("/auth/status");
+      if (!auth.authenticated) {
+        if (auth.suggested_username) document.getElementById("loginUser").value = auth.suggested_username;
+        loginMask.classList.add("show");
+      } else {
+        await loadGroups();
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  })();
+})();
+</script>
+</body>
+</html>
