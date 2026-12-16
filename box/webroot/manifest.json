@@ -1,0 +1,19 @@
+{
+  "name": "Box Pro 订阅管理面板",
+  "short_name": "Box Pro",
+  "description": "Box for Root 订阅管理、按网络/WiFi自动切换与 Zashboard 快捷入口",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

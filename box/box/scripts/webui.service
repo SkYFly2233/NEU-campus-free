@@ -1,0 +1,90 @@
+#!/system/bin/sh
+
+# Box 订阅管理面板 - 本地 WebUI 守护服务 (127.0.0.1:9099)
+# 独立运行于伴生模块目录，与原版 Box 完全共存
+
+export PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/data/adb/box_pro/bin:$PATH:/system/bin"
+
+WEBROOT="/data/adb/modules/box_sub_pro/webroot"
+RUN_DIR="/data/adb/box_pro/run"
+PID_FILE="${RUN_DIR}/webui.pid"
+LOG_FILE="${RUN_DIR}/webui.log"
+LISTEN_ADDR="127.0.0.1:9099"
+
+mkdir -p "${RUN_DIR}" >/dev/null 2>&1 || true
+
+find_busybox() {
+  local bb
+  for bb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox "$(command -v busybox 2>/dev/null)"; do
+    if [ -n "$bb" ] && [ -x "$bb" ]; then
+      if "$bb" httpd --help >/dev/null 2>&1; then
+        echo "$bb"
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
+is_running() {
+  if [ -f "${PID_FILE}" ]; then
+    local pid
+    pid="$(cat "${PID_FILE}" 2>/dev/null)"
+    if [ -n "${pid}" ] && [ -d "/proc/${pid}" ]; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+start_server() {
+  if is_running; then
+    return 0
+  fi
+
+  [ -d "${WEBROOT}" ] || return 1
+  [ -f "${WEBROOT}/cgi-bin/api.sh" ] && chmod 755 "${WEBROOT}/cgi-bin/api.sh" >/dev/null 2>&1
+
+  local bb
+  bb="$(find_busybox)"
+  if [ -z "${bb}" ]; then
+    printf '%s 未找到支持 httpd 的 busybox\n' "$(date '+%Y-%m-%d %H:%M:%S')" >> "${LOG_FILE}"
+    return 1
+  fi
+
+  nohup "${bb}" httpd -f -p "${LISTEN_ADDR}" -h "${WEBROOT}" >/dev/null 2>&1 &
+  local pid=$!
+  printf '%s\n' "${pid}" > "${PID_FILE}"
+  printf '%s 独立管理面板服务已启动: http://%s/ (PID=%s)\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${LISTEN_ADDR}" "${pid}" >> "${LOG_FILE}"
+  return 0
+}
+
+stop_server() {
+  if [ -f "${PID_FILE}" ]; then
+    local pid
+    pid="$(cat "${PID_FILE}" 2>/dev/null)"
+    if [ -n "${pid}" ]; then
+      kill "${pid}" >/dev/null 2>&1 || true
+    fi
+    rm -f "${PID_FILE}"
+  fi
+}
+
+case "$1" in
+  start)   start_server ;;
+  stop)    stop_server ;;
+  restart) stop_server; sleep 1; start_server ;;
+  status)
+    if is_running; then
+      echo "running"
+      exit 0
+    else
+      echo "stopped"
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|status}"
+    exit 1
+    ;;
+esac

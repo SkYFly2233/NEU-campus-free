@@ -1,0 +1,6 @@
+id=box_sub_pro
+name=Box Pro (订阅管理版)
+version=1.2.8-pro
+versionCode=20261216
+author=boxproxy,taamarin,box_pro
+description=📦 Box Pro 独立完整版（可与原版 Box 共存但互斥防同时开启）🚀 音量键选装内核 + 独立订阅管理面板 + 改名/切换 + 按流量/WiFi/SSID自动切换 + 桌面图标 + 一键打开 Zashboard

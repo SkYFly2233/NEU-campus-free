@@ -1,0 +1,50 @@
+name: Release Box Pro
+
+on:
+  push:
+    tags:
+      - 'box-pro-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. box-pro-v1.2.8)'
+        required: true
+        default: 'box-pro-v1.2.8'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package Box Pro zip
+        id: pkg
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          fi
+          VER="${TAG#box-pro-v}"
+          ZIP_NAME="box-pro-${VER}.zip"
+          (cd box && zip -r "../${ZIP_NAME}" .)
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          ls -lh "${ZIP_NAME}"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.pkg.outputs.tag }}"
+          ZIP_NAME="${{ steps.pkg.outputs.zip_name }}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ZIP_NAME}" --clobber
+          else
+            gh release create "${TAG}" "${ZIP_NAME}" \
+              --title "Box Pro ${TAG#box-pro-}" \
+              --notes "Box Pro (box_sub_pro) KernelSU/Magisk 透明代理模块刷机包，源码位于仓库 \`box/\` 目录。"
+          fi

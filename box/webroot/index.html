@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>Box Pro 订阅管理面板</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text: #0f172a;
+      --text-secondary: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: rgba(37, 99, 235, 0.10);
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.12);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.10);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.12);
+      --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #131c31;
+        --surface-soft: #1b2640;
+        --text: #f1f5f9;
+        --text-secondary: #94a3b8;
+        --border: #24324d;
+        --primary: #3b82f6;
+        --primary-hover: #60a5fa;
+        --primary-soft: rgba(59, 130, 246, 0.16);
+        --success: #34d399;
+        --success-soft: rgba(52, 211, 153, 0.15);
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.15);
+        --warning: #fbbf24;
+        --warning-soft: rgba(251, 191, 36, 0.15);
+        --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: calc(16px + env(safe-area-inset-top)) 14px calc(36px + env(safe-area-inset-bottom));
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .preview-banner {
+      display: none;
+      background: var(--warning-soft);
+      color: var(--warning);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 12.5px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .preview-banner.show {
+      display: flex;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .brand-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .status-pill.running {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .core-badge {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .net-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      max-width: 190px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .header-actions {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+    }
+
+    .shortcut-bar {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-soft);
+      border: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .shortcut-bar.hidden {
+      display: none;
+    }
+
+    .wifi-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .wifi-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .wifi-chip:active {
+      transform: scale(0.96);
+    }
+    .wifi-chip.current {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .wifi-chip.configured {
+      border-color: var(--success);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+      background: var(--surface-soft);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .btn:active {
+      transform: scale(0.97);
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-zashboard {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-outline {
+      background: var(--surface-soft);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-success-soft {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 7px 10px;
+      font-size: 12.5px;
+      border-radius: 8px;
+    }
+
+    .btn-icon {
+      padding: 10px;
+      min-width: 40px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      gap: 8px;
+    }
+
+    .section-count {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .section-hint {
+      margin: -6px 0 12px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .form-group {
+      margin-bottom: 10px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .input, .select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input:focus, .select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .input-row .input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 480px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: var(--border);
+      border-radius: 999px;
+      transition: background 0.2s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+      transition: transform 0.2s ease;
+    }
+    .switch input:checked + .slider {
+      background: var(--success);
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+    }
+
+    .sub-list, .rule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sub-item {
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 13px;
+      background: var(--surface-soft);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .sub-item.active {
+      border-color: var(--success);
+      background: linear-gradient(180deg, var(--success-soft), var(--surface-soft) 65%);
+    }
+
+    .sub-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sub-name-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .sub-name {
+      font-size: 15px;
+      font-weight: 700;
+      word-break: break-all;
+    }
+
+    .active-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--success);
+      color: #fff;
+    }
+
+    .sub-url {
+      margin: 6px 0 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+
+    .sub-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .sub-actions {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr auto;
+      gap: 6px;
+    }
+
+    .rule-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface-soft);
+    }
+    .rule-item.matched {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .rule-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .rule-ssid {
+      font-size: 13.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      word-break: break-all;
+    }
+    .rule-target {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 22px 12px;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(24px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      max-width: 90vw;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 1000;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.error {
+      background: rgba(220, 38, 38, 0.95);
+    }
+    .toast.success {
+      background: rgba(5, 150, 105, 0.95);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 900;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .modal-title {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-desc {
+      margin: 0 0 14px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      display: inline-block;
+    }
+
+    /* 下载进度卡片 */
+    .dl-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .dl-panel.show {
+      display: flex;
+    }
+    .dl-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .dl-pct {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--primary);
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #06b6d4);
+      transition: width 0.35s ease;
+    }
+    .progress-fill.done {
+      background: linear-gradient(90deg, #10b981, #34d399);
+    }
+    .progress-fill.error {
+      background: linear-gradient(90deg, #ef4444, #f87171);
+    }
+    .dl-stats {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .dl-speed {
+      color: var(--success);
+      font-weight: 700;
+    }
+    .dl-error-text {
+      font-size: 12px;
+      color: var(--danger);
+      word-break: break-all;
+      display: none;
+    }
+    .dl-error-text.show {
+      display: block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="previewBanner" class="preview-banner">
+      <span>浏览器预览模式（未检测到 KernelSU API），数据仅本地模拟。</span>
+      <button id="mockSwitchNetBtn" class="btn btn-sm btn-outline" type="button">模拟切换网络</button>
+    </div>
+
+    <div id="origConflictBanner" class="preview-banner" style="background: var(--danger-soft); color: var(--danger); border-color: rgba(239, 68, 68, 0.35);">
+      <span>检测到原版 Box 正在运行（两套代理不能同时开启）</span>
+      <button id="stopOrigBoxBtn" class="btn btn-sm btn-danger-soft" type="button">停止原版 Box</button>
+    </div>
+
+    <div id="noKernelBanner" class="preview-banner" style="background: var(--warning-soft); color: var(--warning); border-color: rgba(245, 158, 11, 0.35);">
+      <span>未检测到代理内核，请选择内核点击下载：</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <select id="kernelSelect" class="select" style="width:auto; padding:6px 8px; font-size:12.5px;">
+          <option value="mihomo">mihomo</option>
+          <option value="sing-box">sing-box</option>
+          <option value="xray">xray</option>
+          <option value="v2fly">v2fly</option>
+          <option value="hysteria">hysteria</option>
+        </select>
+        <button id="downloadKernelBtn" class="btn btn-sm btn-primary" type="button">下载内核</button>
+      </div>
+    </div>
+
+    <section id="dlPanel" class="dl-panel">
+      <div class="dl-head">
+        <span id="dlStageText">准备下载...</span>
+        <span id="dlPctText" class="dl-pct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="dlProgressFill" class="progress-fill"></div>
+      </div>
+      <div class="dl-stats">
+        <span id="dlSizeText">0 KB / 未知</span>
+        <span id="dlSpeedText" class="dl-speed">0 KB/s</span>
+      </div>
+      <div id="dlErrorText" class="dl-error-text"></div>
+    </section>
+
+    <!-- 顶部状态与 Zashboard 入口 -->
+    <section class="card">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+              <line x1="12" y1="22.08" x2="12" y2="12"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Box Pro 订阅管理</h1>
+            <div class="brand-meta">
+              <span id="statusPill" class="status-pill">
+                <span class="status-dot"></span>
+                <span id="statusText">检测中...</span>
+              </span>
+              <span id="coreBadge" class="core-badge">mihomo</span>
+              <span id="netBadge" class="net-badge" title="当前网络环境">检测网络...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="openZashboardBtn" class="btn btn-zashboard" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span>打开 Zashboard</span>
+        </button>
+        <button id="toggleServiceBtn" class="btn btn-outline" type="button">启停服务</button>
+        <button id="refreshBtn" class="btn btn-outline btn-icon" type="button" title="刷新状态" aria-label="刷新状态">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="shortcutBar" class="shortcut-bar">
+        <span>不想每次进 KernelSU？可把本面板添加到手机桌面直接打开</span>
+        <button id="addToHomeBtn" class="btn btn-sm btn-outline" type="button">添加到桌面</button>
+      </div>
+    </section>
+
+    <!-- 添加订阅卡片 -->
+    <section class="card">
+      <h2 class="section-title">
+        <span>添加新订阅</span>
+      </h2>
+      <div class="form-group">
+        <label class="form-label" for="subNameInput">订阅名称（可选）</label>
+        <input id="subNameInput" class="input" type="text" placeholder="例如：主力机场 / 流量专用 / 公司备用" autocomplete="off" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subUrlInput">订阅链接</label>
+        <input id="subUrlInput" class="input" type="url" placeholder="https://example.com/subscribe?token=..." autocomplete="off" />
+      </div>
+      <button id="addSubBtn" class="btn btn-primary" style="width: 100%;" type="button">
+        <span>添加并拉取订阅</span>
+      </button>
+    </section>
+
+    <!-- 订阅列表卡片 -->
+    <section class="card">
+      <div class="section-title">
+        <span>已保存的订阅</span>
+        <span id="subCountBadge" class="section-count">0 个</span>
+      </div>
+      <div id="subList" class="sub-list">
+        <div class="empty-state">正在加载订阅列表...</div>
+      </div>
+    </section>
+
+    <!-- 按网络自动切换订阅卡片 -->
+    <section class="card">
+      <div class="section-title">
+        <span>按网络自动切换</span>
+        <label class="switch" title="开启或关闭按网络自动切换">
+          <input id="autoSwitchToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <p class="section-hint">
+        开启后，网络切换时自动按优先级匹配：<strong>指定 WiFi 名称 &gt; 默认 WiFi &gt; 移动流量</strong>。
+      </p>
+
+      <div class="two-col">
+        <div class="form-group">
+          <label class="form-label" for="mobileSubSelect">移动流量时使用</label>
+          <select id="mobileSubSelect" class="select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="wifiDefaultSubSelect">其他 WiFi 默认使用</label>
+          <select id="wifiDefaultSubSelect" class="select"></select>
+        </div>
+      </div>
+
+      <button id="saveNetConfigBtn" class="btn btn-primary" style="width: 100%;" type="button">
+        <span>保存规则并立即检测</span>
+      </button>
+
+      <div class="divider"></div>
+
+      <h3 class="section-title" style="font-size: 14px; margin-bottom: 10px;">
+        <span>指定 WiFi 名称（SSID）专属订阅</span>
+        <span id="wifiRuleCountBadge" class="section-count">0 条</span>
+      </h3>
+
+      <div class="form-group">
+        <label class="form-label" for="savedWifiSelect">从手机历史连过的 WiFi 选择</label>
+        <select id="savedWifiSelect" class="select">
+          <option value="">正在读取历史 WiFi 列表...</option>
+        </select>
+      </div>
+
+      <div id="wifiChips" class="wifi-chips"></div>
+
+      <div class="form-group">
+        <label class="form-label" for="wifiSsidInput">WiFi 名称（也可手动输入或点上方选择）</label>
+        <div class="input-row">
+          <input id="wifiSsidInput" class="input" type="text" placeholder="输入或选择 WiFi 名称，如 Home_5G" autocomplete="off" />
+          <button id="fillCurrentWifiBtn" class="btn btn-outline btn-sm" type="button">填入当前 WiFi</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="wifiRuleSubSelect">连上该 WiFi 时切换到</label>
+        <select id="wifiRuleSubSelect" class="select"></select>
+      </div>
+
+      <button id="addWifiRuleBtn" class="btn btn-outline" style="width: 100%; margin-bottom: 12px;" type="button">
+        <span>添加 / 更新该 WiFi 规则</span>
+      </button>
+
+      <div id="wifiRuleList" class="rule-list">
+        <div class="empty-state">暂未添加指定 WiFi 规则</div>
+      </div>
+
+      <div class="divider"></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+        <span style="font-size:12.5px; font-weight:600; color:var(--text-secondary);">最近自动切换记录</span>
+        <button id="checkNowBtn" class="btn btn-sm btn-outline" type="button">立即检测并切换</button>
+      </div>
+      <div id="recentLogsBox" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; color:var(--text-secondary); background:var(--surface-soft); border:1px solid var(--border); border-radius:9px; padding:8px 10px; max-height:110px; overflow-y:auto; white-space:pre-wrap;">暂无切换记录</div>
+    </section>
+
+    <!-- 夜间校园网免费直连卡片 -->
+    <section class="card">
+      <div class="section-title">
+        <span style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          <span>夜间免流直连（校园网）</span>
+          <span id="nightStatusBadge" class="section-count">北京时间 --:--</span>
+        </span>
+        <label class="switch" title="开启或关闭夜间国内自动直连">
+          <input id="nightEnabledToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <p class="section-hint">
+        在设定的<strong>北京时间</strong>夜间时段内（默认 00:00–06:00），自动将「国内域名」「国内 IP」代理组切换为 <strong>DIRECT</strong>；时段结束后自动恢复白天原节点。
+      </p>
+
+      <div class="two-col">
+        <div class="form-group">
+          <label class="form-label" for="nightStartSelect">开始时间（北京时间）</label>
+          <select id="nightStartSelect" class="select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="nightEndSelect">结束时间（北京时间）</label>
+          <select id="nightEndSelect" class="select"></select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="nightScopeSelect">生效网络范围</label>
+        <select id="nightScopeSelect" class="select">
+          <option value="all">全部网络（WiFi 与流量均生效）</option>
+          <option value="wifi">仅连接任意 WiFi 时生效</option>
+          <option value="ssid">仅连接指定 WiFi（如校园网）时生效</option>
+        </select>
+      </div>
+
+      <div id="nightWifiBox" class="form-group" style="display:none;">
+        <label class="form-label" for="nightWifiInput">指定校园网 WiFi 名称（SSID）</label>
+        <div class="input-row">
+          <input id="nightWifiInput" class="input" type="text" placeholder="例如：Campus-WiFi" autocomplete="off" />
+          <button id="nightFillWifiBtn" class="btn btn-outline btn-sm" type="button">填入当前 WiFi</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="nightKeywordsInput">自动匹配的国内代理组关键词（逗号分隔）</label>
+        <input id="nightKeywordsInput" class="input" type="text" placeholder="国内域名,cn_domain,国内 IP,国内IP,cn_ip,国内直连" autocomplete="off" />
+      </div>
+
+      <div id="nightMatchedBox" style="font-size:12px; color:var(--text-secondary); background:var(--surface-soft); border:1px solid var(--border); border-radius:9px; padding:8px 10px; margin-bottom:10px;">
+        当前识别到的国内代理组：检测中...
+      </div>
+
+      <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:6px;">
+        <button id="saveNightConfigBtn" class="btn btn-sm btn-primary" type="button">保存设置</button>
+        <button id="nightTestEnterBtn" class="btn btn-sm btn-outline" type="button">测试切 DIRECT</button>
+        <button id="nightTestExitBtn" class="btn btn-sm btn-outline" type="button">恢复白天节点</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 改名弹窗 -->
+  <div id="renameModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3 class="modal-title">重命名订阅</h3>
+      <input id="renameInput" class="input" type="text" placeholder="输入新的订阅名称" autocomplete="off" />
+      <div class="modal-actions">
+        <button id="renameCancelBtn" class="btn btn-outline" type="button">取消</button>
+        <button id="renameConfirmBtn" class="btn btn-primary" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 删除确认弹窗 -->
+  <div id="deleteModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3 class="modal-title">删除订阅</h3>
+      <p id="deleteDesc" class="modal-desc">确定要删除这个订阅吗？</p>
+      <div class="modal-actions">
+        <button id="deleteCancelBtn" class="btn btn-outline" type="button">取消</button>
+        <button id="deleteConfirmBtn" class="btn btn-danger-soft" type="button">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zashboard 未安装提示弹窗 -->
+  <div id="zashModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3 class="modal-title">未检测到 Zashboard 面板文件</h3>
+      <p class="modal-desc">本地尚未下载 Zashboard 静态文件，直接打开可能会显示 404。你可以现在一键下载，或直接尝试打开。</p>
+      <div class="modal-actions">
+        <button id="zashCancelBtn" class="btn btn-outline" type="button">取消</button>
+        <button id="zashForceOpenBtn" class="btn btn-outline" type="button">直接打开</button>
+        <button id="zashDownloadBtn" class="btn btn-primary" type="button">一键下载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加到桌面引导弹窗 -->
+  <div id="shortcutModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3 class="modal-title">添加管理面板到手机桌面</h3>
+      <p class="modal-desc" id="shortcutModalDesc">
+        1. 点击下方「在浏览器打开」或复制地址 <code>http://127.0.0.1:9099/</code> 到 Chrome / 系统浏览器打开。<br/>
+        2. 点击浏览器右上角菜单，选择 <strong>「添加到主屏幕」</strong> 或 <strong>「安装应用」</strong>。<br/>
+        3. 之后直接点击桌面上的 <strong>Box 面板</strong> 图标即可全屏打开，无需再进 KernelSU。
+      </p>
+      <div class="modal-actions">
+        <button id="shortcutCloseBtn" class="btn btn-outline" type="button">知道了</button>
+        <button id="shortcutCopyBtn" class="btn btn-outline" type="button">复制地址</button>
+        <button id="shortcutOpenBtn" class="btn btn-primary" type="button">在浏览器打开</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const SCRIPT_PATH = '/data/adb/box_pro/scripts/sub_manager.sh';
+      const isKsuEnv = typeof window.ksu !== 'undefined' && typeof window.ksu.exec === 'function';
+      const isLocalHttpEnv = !isKsuEnv && /^https?:$/i.test(window.location.protocol) && /^(127\.0\.0\.1|localhost)$/i.test(window.location.hostname);
+      const isStandalonePwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+      let deferredInstallPrompt = null;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+      });
+
+      let state = {
+        bin_name: 'mihomo',
+        running: false,
+        active_id: '',
+        dashboard_url: 'http://127.0.0.1:9090/ui/',
+        panel_url: 'http://127.0.0.1:9099/',
+        dashboard_ready: true,
+        network: { type: 'mobile', ssid: '' },
+        saved_ssids: [],
+        auto_switch: {
+          enabled: false,
+          mobile_sub_id: '',
+          wifi_default_sub_id: '',
+          wifi_rules: []
+        },
+        subscriptions: []
+      };
+
+      let busy = false;
+      let pendingRenameId = null;
+      let pendingDeleteId = null;
+      let toastTimer = null;
+
+      function toBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg, type = '') {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'toast show' + (type ? ' ' + type : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('show');
+        }, 2800);
+      }
+
+      function ksuExec(command) {
+        return new Promise((resolve, reject) => {
+          const cbName = '__ksu_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+          window[cbName] = (errno, stdout, stderr) => {
+            delete window[cbName];
+            resolve({ errno, stdout: stdout || '', stderr: stderr || '' });
+          };
+          try {
+            window.ksu.exec(command, '{}', cbName);
+          } catch (err) {
+            delete window[cbName];
+            reject(err);
+          }
+        });
+      }
+
+      // 桌面浏览器预览 Mock
+      const MOCK_KEY = 'box_sub_webui_mock_v2';
+      const MOCK_NETS = [
+        { type: 'wifi', ssid: 'Home_5G' },
+        { type: 'wifi', ssid: 'Company_WiFi' },
+        { type: 'mobile', ssid: '' }
+      ];
+      let mockNetIdx = 0;
+
+      function loadMock() {
+        try {
+          const raw = localStorage.getItem(MOCK_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return {
+          bin_name: 'mihomo',
+          running: true,
+          active_id: 'demo_1',
+          dashboard_url: 'http://127.0.0.1:9090/ui/',
+          dashboard_ready: true,
+          network: { type: 'wifi', ssid: 'Home_5G' },
+          saved_ssids: ['Home_5G', 'Company_WiFi', 'Starbucks_Free', 'Parents_Home'],
+          panel_url: 'http://127.0.0.1:9099/',
+          auto_switch: {
+            enabled: true,
+            mobile_sub_id: 'demo_2',
+            wifi_default_sub_id: 'demo_1',
+            wifi_rules: [
+              { ssid: 'Company_WiFi', sub_id: 'demo_2' }
+            ]
+          },
+          subscriptions: [
+            {
+              id: 'demo_1',
+              name: '主力机场（WiFi用）',
+              url: 'https://example.com/api/v1/client/subscribe?token=demo123456',
+              updated_at: '2026-12-16 11:40',
+              node_count: 42,
+              active: true
+            },
+            {
+              id: 'demo_2',
+              name: '低倍率流量线',
+              url: 'https://backup.example.org/sub?key=abcdef987654',
+              updated_at: '2026-12-16 10:15',
+              node_count: 18,
+              active: false
+            }
+          ]
+        };
+      }
+      function saveMock(data) {
+        try { localStorage.setItem(MOCK_KEY, JSON.stringify(data)); } catch (_) {}
+      }
+      function applyMockAutoSwitch(mock) {
+        if (!mock.auto_switch.enabled) return '规则已保存（自动切换未开启）';
+        let targetId = '';
+        let reason = '';
+        if (mock.network.type === 'wifi') {
+          const hit = (mock.auto_switch.wifi_rules || []).find(r => r.ssid === mock.network.ssid);
+          if (hit) {
+            targetId = hit.sub_id;
+            reason = `WiFi(${mock.network.ssid})`;
+          } else if (mock.auto_switch.wifi_default_sub_id) {
+            targetId = mock.auto_switch.wifi_default_sub_id;
+            reason = `默认WiFi`;
+          }
+        } else if (mock.auto_switch.mobile_sub_id) {
+          targetId = mock.auto_switch.mobile_sub_id;
+          reason = '移动流量';
+        }
+        if (!targetId) return '当前网络未配置自动切换规则';
+        const target = mock.subscriptions.find(s => s.id === targetId);
+        if (!target) return '目标订阅不存在';
+        mock.active_id = targetId;
+        mock.subscriptions.forEach(s => s.active = s.id === targetId);
+        return `已按 ${reason} 自动切换到：${target.name}`;
+      }
+
+      async function callBackend(action, args = []) {
+        const safeToken = v => String(v || '').replace(/[^a-zA-Z0-9_-]/g, '');
+
+        // 1. 本地浏览器 / 桌面 PWA 图标模式 -> 走本机 127.0.0.1:9099 CGI API
+        if (isLocalHttpEnv) {
+          const params = new URLSearchParams();
+          params.set('action', action);
+          if (action === 'add') {
+            params.set('a1', toBase64(args[0] || ''));
+            params.set('a2', toBase64(args[1] || ''));
+          } else if (action === 'rename') {
+            params.set('a1', safeToken(args[0]));
+            params.set('a2', toBase64(args[1] || ''));
+          } else if (action === 'set_net_config') {
+            params.set('a1', args[0] === 'true' ? 'true' : 'false');
+            params.set('a2', safeToken(args[1]) || 'none');
+            params.set('a3', safeToken(args[2]) || 'none');
+          } else if (action === 'add_wifi_rule') {
+            params.set('a1', toBase64(args[0] || ''));
+            params.set('a2', safeToken(args[1]));
+          } else if (action === 'del_wifi_rule') {
+            params.set('a1', toBase64(args[0] || ''));
+          } else if (action === 'set_night_config') {
+            params.set('a1', args[0] === 'true' ? 'true' : 'false');
+            params.set('a2', safeToken(args[1]));
+            params.set('a3', safeToken(args[2]));
+            params.set('a4', safeToken(args[3]));
+            params.set('a5', toBase64(args[4] || ''));
+            params.set('a6', toBase64(args[5] || ''));
+          } else {
+            if (args[0] !== undefined) params.set('a1', safeToken(args[0]));
+            if (args[1] !== undefined) params.set('a2', safeToken(args[1]));
+            if (args[2] !== undefined) params.set('a3', safeToken(args[2]));
+          }
+          try {
+            const resp = await fetch('./cgi-bin/api.sh', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: params.toString(),
+              cache: 'no-store'
+            });
+            const text = (await resp.text()).trim();
+            const lines = text.split(/\r?\n/).filter(Boolean);
+            return JSON.parse(lines[lines.length - 1] || '{}');
+          } catch (err) {
+            return { ok: false, error: '连接本机管理服务失败，请确认模块已启用 (' + err.message + ')' };
+          }
+        }
+
+        // 2. 电脑文件预览 Mock 模式
+        if (!isKsuEnv) {
+          await new Promise(r => setTimeout(r, 200));
+          const mock = loadMock();
+          if (action === 'status') return { ok: true, ...mock };
+          if (action === 'add') {
+            const name = args[0] || ('订阅 ' + (mock.subscriptions.length + 1));
+            const url = args[1];
+            const id = 'demo_' + Date.now();
+            const isFirst = mock.subscriptions.length === 0;
+            mock.subscriptions.push({
+              id, name, url,
+              updated_at: new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16),
+              node_count: Math.floor(Math.random() * 40) + 10,
+              active: isFirst
+            });
+            if (isFirst) mock.active_id = id;
+            saveMock(mock);
+            return { ok: true, message: '订阅添加成功（预览模式）' };
+          }
+          if (action === 'rename') {
+            const item = mock.subscriptions.find(s => s.id === args[0]);
+            if (item) item.name = args[1];
+            saveMock(mock);
+            return { ok: true, message: '改名成功' };
+          }
+          if (action === 'switch') {
+            mock.active_id = args[0];
+            mock.subscriptions.forEach(s => s.active = s.id === args[0]);
+            saveMock(mock);
+            const item = mock.subscriptions.find(s => s.id === args[0]);
+            return { ok: true, message: '已切换到订阅：' + (item ? item.name : '') };
+          }
+          if (action === 'update') {
+            const item = mock.subscriptions.find(s => s.id === args[0]);
+            if (item) {
+              item.updated_at = new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16);
+              item.node_count = Math.floor(Math.random() * 40) + 10;
+            }
+            saveMock(mock);
+            return { ok: true, message: '节点更新成功（预览模式）' };
+          }
+          if (action === 'delete') {
+            mock.subscriptions = mock.subscriptions.filter(s => s.id !== args[0]);
+            if (mock.active_id === args[0]) mock.active_id = '';
+            if (mock.auto_switch.mobile_sub_id === args[0]) mock.auto_switch.mobile_sub_id = '';
+            if (mock.auto_switch.wifi_default_sub_id === args[0]) mock.auto_switch.wifi_default_sub_id = '';
+            mock.auto_switch.wifi_rules = (mock.auto_switch.wifi_rules || []).filter(r => r.sub_id !== args[0]);
+            saveMock(mock);
+            return { ok: true, message: '订阅已删除' };
+          }
+          if (action === 'set_net_config') {
+            mock.auto_switch.enabled = args[0] === 'true';
+            mock.auto_switch.mobile_sub_id = args[1] === 'none' ? '' : args[1];
+            mock.auto_switch.wifi_default_sub_id = args[2] === 'none' ? '' : args[2];
+            const msg = applyMockAutoSwitch(mock);
+            saveMock(mock);
+            return { ok: true, message: msg };
+          }
+          if (action === 'add_wifi_rule') {
+            const ssid = args[0];
+            const subId = args[1];
+            mock.auto_switch.wifi_rules = (mock.auto_switch.wifi_rules || []).filter(r => r.ssid !== ssid);
+            mock.auto_switch.wifi_rules.push({ ssid, sub_id: subId });
+            const msg = mock.auto_switch.enabled ? applyMockAutoSwitch(mock) : `已添加 WiFi「${ssid}」的专属规则`;
+            saveMock(mock);
+            return { ok: true, message: msg };
+          }
+          if (action === 'del_wifi_rule') {
+            const ssid = args[0];
+            mock.auto_switch.wifi_rules = (mock.auto_switch.wifi_rules || []).filter(r => r.ssid !== ssid);
+            saveMock(mock);
+            return { ok: true, message: `已删除 WiFi「${ssid}」规则` };
+          }
+          if (action === 'auto_switch') {
+            const msg = applyMockAutoSwitch(mock);
+            saveMock(mock);
+            return { ok: true, message: msg };
+          }
+          if (action === 'toggle_service') {
+            mock.running = !mock.running;
+            saveMock(mock);
+            return { ok: true, message: mock.running ? '代理服务已启动' : '代理服务已停止' };
+          }
+          if (action === 'install_zashboard') {
+            mock.dashboard_ready = true;
+            saveMock(mock);
+            return { ok: true, message: 'Zashboard 已就绪（预览模式）' };
+          }
+          if (action === 'open_browser') {
+            return { ok: true, message: '预览模式下请在手机端操作添加到桌面' };
+          }
+          if (action === 'download_kernel_start' || action === 'download_kernel') {
+            window.__mockDlPct = 5;
+            return { ok: true, message: '已开始下载内核（预览模式）' };
+          }
+          if (action === 'download_progress') {
+            window.__mockDlPct = Math.min(100, (window.__mockDlPct || 0) + 19);
+            const pct = window.__mockDlPct;
+            const done = pct >= 100;
+            return {
+              ok: true,
+              progress: {
+                state: done ? 'done' : 'downloading',
+                percent: pct,
+                downloaded_kb: Math.round(pct * 102),
+                total_kb: 10240,
+                speed_kbs: done ? 0 : 1940,
+                source: 'ghfast.top',
+                stage: done ? 'mihomo 内核下载并安装成功！' : '正在下载 (ghfast.top)...',
+                error: ''
+              }
+            };
+          }
+          if (action === 'set_night_config') {
+            mock.night_direct = Object.assign({}, mock.night_direct || {}, {
+              enabled: args[0] === 'true',
+              start_hour: Number(args[1]) || 0,
+              end_hour: Number(args[2]) || 6,
+              net_scope: args[3] || 'all',
+              wifi_ssid: args[4] || '',
+              keywords: args[5] || '国内域名,cn_domain,国内 IP,国内IP,cn_ip,国内直连'
+            });
+            saveMock(mock);
+            return { ok: true, message: `夜间直连规则已保存（北京时间 ${args[1]}:00 - ${args[2]}:00）` };
+          }
+          if (action === 'night_check') {
+            return { ok: true, message: args[0] === 'enter' ? '预览：已将国内域名、国内 IP 切为 DIRECT' : '预览：已恢复白天原节点' };
+          }
+          return { ok: false, error: '未知操作' };
+        }
+
+        let cmd = `/system/bin/sh "${SCRIPT_PATH}" ${action}`;
+        if (action === 'add') {
+          cmd += ` "${toBase64(args[0] || '')}" "${toBase64(args[1] || '')}"`;
+        } else if (action === 'rename') {
+          cmd += ` "${safeToken(args[0])}" "${toBase64(args[1] || '')}"`;
+        } else if (action === 'set_net_config') {
+          cmd += ` "${args[0] === 'true' ? 'true' : 'false'}" "${safeToken(args[1]) || 'none'}" "${safeToken(args[2]) || 'none'}"`;
+        } else if (action === 'add_wifi_rule') {
+          cmd += ` "${toBase64(args[0] || '')}" "${safeToken(args[1])}"`;
+        } else if (action === 'del_wifi_rule') {
+          cmd += ` "${toBase64(args[0] || '')}"`;
+        } else if (action === 'set_night_config') {
+          cmd += ` "${args[0] === 'true' ? 'true' : 'false'}" "${safeToken(args[1])}" "${safeToken(args[2])}" "${safeToken(args[3])}" "${toBase64(args[4] || '')}" "${toBase64(args[5] || '')}"`;
+        } else if (args.length > 0) {
+          cmd += ' ' + args.map(a => `"${safeToken(a)}"`).join(' ');
+        }
+
+        const res = await ksuExec(cmd);
+        const text = (res.stdout || '').trim();
+        try {
+          const lines = text.split(/\r?\n/).filter(Boolean);
+          const jsonLine = lines[lines.length - 1] || '';
+          return JSON.parse(jsonLine);
+        } catch (e) {
+          return {
+            ok: false,
+            error: res.stderr || text || ('命令执行失败，退出码: ' + res.errno)
+          };
+        }
+      }
+
+      function fillSubSelect(selectEl, subs, selectedId, includeNone = true) {
+        let html = includeNone ? '<option value="none">不自动切换（保持当前）</option>' : '';
+        if (!includeNone && subs.length === 0) {
+          html = '<option value="">请先添加订阅</option>';
+        } else {
+          html += subs.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
+        }
+        selectEl.innerHTML = html;
+        if (selectedId && subs.some(s => s.id === selectedId)) {
+          selectEl.value = selectedId;
+        } else if (includeNone) {
+          selectEl.value = 'none';
+        }
+      }
+
+      function render() {
+        const statusPill = document.getElementById('statusPill');
+        const statusText = document.getElementById('statusText');
+        const coreBadge = document.getElementById('coreBadge');
+        const netBadge = document.getElementById('netBadge');
+        const toggleBtn = document.getElementById('toggleServiceBtn');
+        const countBadge = document.getElementById('subCountBadge');
+        const listEl = document.getElementById('subList');
+
+        statusPill.classList.toggle('running', !!state.running);
+        statusText.textContent = state.running ? '运行中' : '已停止';
+        coreBadge.textContent = state.bin_name || 'mihomo';
+        toggleBtn.textContent = state.running ? '停止服务' : '启动服务';
+        document.getElementById('origConflictBanner').classList.toggle('show', !!state.orig_box_running);
+        document.getElementById('noKernelBanner').classList.toggle('show', state.kernel_ready === false);
+        const kSel = document.getElementById('kernelSelect');
+        if (kSel && state.bin_name && Array.from(kSel.options).some(o => o.value === state.bin_name)) {
+          kSel.value = state.bin_name;
+        }
+
+        const net = state.network || { type: 'mobile', ssid: '' };
+        if (net.type === 'wifi') {
+          netBadge.textContent = net.ssid ? `WiFi: ${net.ssid}` : 'WiFi (已连接)';
+        } else {
+          netBadge.textContent = '移动流量';
+        }
+
+        const subs = state.subscriptions || [];
+        const subMap = new Map(subs.map(s => [s.id, s.name]));
+        countBadge.textContent = `${subs.length} 个`;
+
+        if (subs.length === 0) {
+          listEl.innerHTML = '<div class="empty-state">还没有添加订阅，请在上方输入订阅链接添加。</div>';
+        } else {
+          listEl.innerHTML = subs.map(sub => {
+            const isActive = !!sub.active;
+            return `
+              <div class="sub-item ${isActive ? 'active' : ''}" data-id="${escapeHtml(sub.id)}">
+                <div class="sub-head">
+                  <div class="sub-name-wrap">
+                    <span class="sub-name">${escapeHtml(sub.name)}</span>
+                    ${isActive ? '<span class="active-tag">当前使用中</span>' : ''}
+                  </div>
+                </div>
+                <div class="sub-url" data-copy="${escapeHtml(sub.url)}" title="点击复制订阅链接">${escapeHtml(sub.url)}</div>
+                <div class="sub-meta">
+                  <span>节点数：<strong>${Number(sub.node_count) || 0}</strong></span>
+                  <span>更新：${escapeHtml(sub.updated_at || '未知')}</span>
+                </div>
+                <div class="sub-actions">
+                  <button class="btn btn-sm ${isActive ? 'btn-success-soft' : 'btn-primary'}" data-action="switch" data-id="${escapeHtml(sub.id)}" ${isActive ? 'disabled' : ''}>
+                    ${isActive ? '使用中' : '切换使用'}
+                  </button>
+                  <button class="btn btn-sm btn-outline" data-action="rename" data-id="${escapeHtml(sub.id)}" data-name="${escapeHtml(sub.name)}">
+                    改名
+                  </button>
+                  <button class="btn btn-sm btn-outline" data-action="update" data-id="${escapeHtml(sub.id)}">
+                    更新
+                  </button>
+                  <button class="btn btn-sm btn-danger-soft" data-action="delete" data-id="${escapeHtml(sub.id)}" data-name="${escapeHtml(sub.name)}">
+                    删
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // 渲染网络自动切换区域
+        const as = state.auto_switch || { enabled: false, mobile_sub_id: '', wifi_default_sub_id: '', wifi_rules: [] };
+        document.getElementById('autoSwitchToggle').checked = !!as.enabled;
+
+        fillSubSelect(document.getElementById('mobileSubSelect'), subs, as.mobile_sub_id, true);
+        fillSubSelect(document.getElementById('wifiDefaultSubSelect'), subs, as.wifi_default_sub_id, true);
+
+        const wifiRuleSelect = document.getElementById('wifiRuleSubSelect');
+        const prevRuleVal = wifiRuleSelect.value;
+        fillSubSelect(wifiRuleSelect, subs, prevRuleVal || (subs[0] ? subs[0].id : ''), false);
+
+        const rules = as.wifi_rules || [];
+        const configuredSsids = new Set(rules.map(r => r.ssid));
+
+        // 渲染历史已保存 WiFi 下拉框与快捷标签
+        const savedSsids = Array.isArray(state.saved_ssids) ? state.saved_ssids : [];
+        const savedSelect = document.getElementById('savedWifiSelect');
+        if (savedSsids.length === 0) {
+          savedSelect.innerHTML = '<option value="">未读取到历史 WiFi（可手动输入或点填入当前）</option>';
+        } else {
+          savedSelect.innerHTML = '<option value="">-- 点击选择过去连过的 WiFi --</option>' +
+            savedSsids.map(ssid => {
+              const tags = [];
+              if (net.type === 'wifi' && net.ssid === ssid) tags.push('当前');
+              if (configuredSsids.has(ssid)) tags.push('已配规则');
+              const suffix = tags.length ? ` (${tags.join(' / ')})` : '';
+              return `<option value="${escapeHtml(ssid)}">${escapeHtml(ssid + suffix)}</option>`;
+            }).join('');
+        }
+
+        const chipsEl = document.getElementById('wifiChips');
+        if (savedSsids.length === 0) {
+          chipsEl.innerHTML = '';
+        } else {
+          chipsEl.innerHTML = savedSsids.slice(0, 12).map(ssid => {
+            const isCur = net.type === 'wifi' && net.ssid === ssid;
+            const isCfg = configuredSsids.has(ssid);
+            return `<button type="button" class="wifi-chip ${isCur ? 'current' : ''} ${isCfg ? 'configured' : ''}" data-pick-ssid="${escapeHtml(ssid)}">${isCur ? '● ' : ''}${escapeHtml(ssid)}${isCfg ? ' ✓' : ''}</button>`;
+          }).join('');
+        }
+
+        document.getElementById('wifiRuleCountBadge').textContent = `${rules.length} 条`;
+        const ruleListEl = document.getElementById('wifiRuleList');
+        if (rules.length === 0) {
+          ruleListEl.innerHTML = '<div class="empty-state">暂未添加指定 WiFi 规则（将使用「其他 WiFi 默认」）</div>';
+        } else {
+          ruleListEl.innerHTML = rules.map(r => {
+            const matched = net.type === 'wifi' && net.ssid && net.ssid === r.ssid;
+            const subName = subMap.get(r.sub_id) || '（订阅已删除）';
+            return `
+              <div class="rule-item ${matched ? 'matched' : ''}">
+                <div class="rule-info">
+                  <div class="rule-ssid">
+                    <span>${escapeHtml(r.ssid)}</span>
+                    ${matched ? '<span class="active-tag" style="background: var(--primary);">当前连接</span>' : ''}
+                  </div>
+                  <div class="rule-target">自动切换到：<strong>${escapeHtml(subName)}</strong></div>
+                </div>
+                <button class="btn btn-sm btn-danger-soft" data-del-wifi="${escapeHtml(r.ssid)}" type="button">删除</button>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const logsBox = document.getElementById('recentLogsBox');
+        const logs = Array.isArray(state.recent_logs) ? state.recent_logs : [];
+        logsBox.textContent = logs.length > 0 ? logs.slice().reverse().join('\n') : '暂无自动切换记录';
+
+        // 渲染夜间直连卡片（仅在未聚焦编辑输入框时回填，避免打断用户输入）
+        const nd = state.night_direct || {
+          enabled: true, start_hour: 0, end_hour: 6, net_scope: 'all', wifi_ssid: '',
+          keywords: '国内域名,cn_domain,国内 IP,国内IP,cn_ip,国内直连',
+          beijing_time: '--:--', in_night_window: false, active: false, matched_groups: []
+        };
+        const badge = document.getElementById('nightStatusBadge');
+        const modeTxt = nd.active ? '夜间直连中' : (nd.in_night_window ? '夜间时段' : '日间');
+        badge.textContent = `北京时间 ${nd.beijing_time || '--:--'} · ${modeTxt}`;
+        badge.style.color = nd.active ? 'var(--success)' : '';
+        badge.style.borderColor = nd.active ? 'var(--success)' : '';
+
+        document.getElementById('nightEnabledToggle').checked = !!nd.enabled;
+        const startSel = document.getElementById('nightStartSelect');
+        const endSel = document.getElementById('nightEndSelect');
+        if (document.activeElement !== startSel) startSel.value = String(Number(nd.start_hour) || 0);
+        if (document.activeElement !== endSel) endSel.value = String(Number(nd.end_hour) || 6);
+
+        const scopeSel = document.getElementById('nightScopeSelect');
+        if (document.activeElement !== scopeSel) scopeSel.value = nd.net_scope || 'all';
+        document.getElementById('nightWifiBox').style.display = scopeSel.value === 'ssid' ? 'block' : 'none';
+
+        const nWifiInput = document.getElementById('nightWifiInput');
+        if (document.activeElement !== nWifiInput) nWifiInput.value = nd.wifi_ssid || '';
+
+        const nKwInput = document.getElementById('nightKeywordsInput');
+        if (document.activeElement !== nKwInput) nKwInput.value = nd.keywords || '国内域名,cn_domain,国内 IP,国内IP,cn_ip,国内直连';
+
+        const matchedBox = document.getElementById('nightMatchedBox');
+        const mGroups = Array.isArray(nd.matched_groups) ? nd.matched_groups : [];
+        if (!state.running) {
+          matchedBox.textContent = '代理服务未运行，启动后将自动识别国内代理组。';
+        } else if (mGroups.length === 0) {
+          matchedBox.textContent = '当前未匹配到国内代理组（可调整上方关键词以匹配你的代理组名）。';
+        } else {
+          matchedBox.innerHTML = '已识别国内代理组：' + mGroups.map(g =>
+            `<span style="display:inline-block; margin:2px 6px 2px 0; padding:1px 7px; border-radius:6px; background:var(--surface); border:1px solid var(--border);"><strong>${escapeHtml(g.name)}</strong> → <span style="color:${g.now === 'DIRECT' ? 'var(--success)' : 'var(--primary)'};">${escapeHtml(g.now || '未知')}</span></span>`
+          ).join('');
+        }
+      }
+
+      async function refreshStatus(silent = false) {
+        const res = await callBackend('status');
+        if (res && res.ok) {
+          state = res;
+          render();
+          if (!silent) showToast('状态已刷新');
+        } else {
+          showToast(res?.error || '读取状态失败', 'error');
+        }
+      }
+
+      async function withBusy(btn, loadingText, fn) {
+        if (busy) return;
+        busy = true;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = `<span class="spinner"></span><span>${loadingText}</span>`;
+        }
+        try {
+          await fn();
+        } finally {
+          busy = false;
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+        }
+      }
+
+      // 添加订阅
+      document.getElementById('addSubBtn').addEventListener('click', function () {
+        const nameInput = document.getElementById('subNameInput');
+        const urlInput = document.getElementById('subUrlInput');
+        const name = nameInput.value.trim();
+        const url = urlInput.value.trim();
+
+        if (!url) {
+          showToast('请先输入订阅链接', 'error');
+          urlInput.focus();
+          return;
+        }
+        if (!/^https?:\/\//i.test(url)) {
+          showToast('订阅链接需以 http:// 或 https:// 开头', 'error');
+          urlInput.focus();
+          return;
+        }
+
+        withBusy(this, '正在拉取订阅...', async () => {
+          const res = await callBackend('add', [name, url]);
+          if (res.ok) {
+            nameInput.value = '';
+            urlInput.value = '';
+            showToast(res.message || '添加成功', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '添加失败', 'error');
+          }
+        });
+      });
+
+      // 列表操作
+      document.getElementById('subList').addEventListener('click', function (e) {
+        const copyEl = e.target.closest('[data-copy]');
+        if (copyEl) {
+          const url = copyEl.getAttribute('data-copy');
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(() => showToast('订阅链接已复制')).catch(() => {});
+          }
+          return;
+        }
+
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+
+        if (action === 'switch') {
+          withBusy(btn, '切换中...', async () => {
+            const res = await callBackend('switch', [id]);
+            if (res.ok) {
+              showToast(res.message || '切换成功', 'success');
+              await refreshStatus(true);
+            } else {
+              showToast(res.error || '切换失败', 'error');
+            }
+          });
+        } else if (action === 'update') {
+          withBusy(btn, '更新中...', async () => {
+            const res = await callBackend('update', [id]);
+            if (res.ok) {
+              showToast(res.message || '更新成功', 'success');
+              await refreshStatus(true);
+            } else {
+              showToast(res.error || '更新失败', 'error');
+            }
+          });
+        } else if (action === 'rename') {
+          pendingRenameId = id;
+          const input = document.getElementById('renameInput');
+          input.value = btn.getAttribute('data-name') || '';
+          document.getElementById('renameModal').classList.add('open');
+          setTimeout(() => input.focus(), 60);
+        } else if (action === 'delete') {
+          pendingDeleteId = id;
+          const name = btn.getAttribute('data-name') || id;
+          document.getElementById('deleteDesc').textContent = `确定要删除订阅「${name}」吗？关联的网络自动切换规则也会同步清理。`;
+          document.getElementById('deleteModal').classList.add('open');
+        }
+      });
+
+      // 保存网络自动切换总配置
+      async function saveNetConfig(btn) {
+        const enabled = document.getElementById('autoSwitchToggle').checked ? 'true' : 'false';
+        const mobileId = document.getElementById('mobileSubSelect').value || 'none';
+        const wifiDefId = document.getElementById('wifiDefaultSubSelect').value || 'none';
+        await withBusy(btn, '保存中...', async () => {
+          const res = await callBackend('set_net_config', [enabled, mobileId, wifiDefId]);
+          if (res.ok) {
+            showToast(res.message || '已保存', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '保存失败', 'error');
+          }
+        });
+      }
+
+      document.getElementById('saveNetConfigBtn').addEventListener('click', function () {
+        saveNetConfig(this);
+      });
+      document.getElementById('autoSwitchToggle').addEventListener('change', function () {
+        saveNetConfig(document.getElementById('saveNetConfigBtn'));
+      });
+
+      // 从历史 WiFi 下拉框或快捷标签选择
+      document.getElementById('savedWifiSelect').addEventListener('change', function () {
+        if (this.value) {
+          document.getElementById('wifiSsidInput').value = this.value;
+          showToast(`已选择 WiFi：${this.value}`);
+        }
+      });
+      document.getElementById('wifiChips').addEventListener('click', function (e) {
+        const chip = e.target.closest('[data-pick-ssid]');
+        if (!chip) return;
+        const ssid = chip.getAttribute('data-pick-ssid');
+        document.getElementById('wifiSsidInput').value = ssid;
+        document.getElementById('savedWifiSelect').value = ssid;
+        showToast(`已选择 WiFi：${ssid}`);
+      });
+
+      // 添加到桌面逻辑
+      function openShortcutGuide() {
+        const desc = document.getElementById('shortcutModalDesc');
+        const openBtn = document.getElementById('shortcutOpenBtn');
+        const panelUrl = state.panel_url || 'http://127.0.0.1:9099/';
+        if (isLocalHttpEnv) {
+          desc.innerHTML = `你当前已在浏览器中打开本面板（<code>${escapeHtml(panelUrl)}</code>）。<br/>请点击浏览器右上角菜单，选择 <strong>「添加到主屏幕」</strong> 或 <strong>「安装应用」</strong>，即可在手机桌面生成独立的 <strong>Box 面板</strong> 图标！`;
+          openBtn.style.display = 'none';
+        } else {
+          desc.innerHTML = `1. 点击下方 <strong>「在浏览器打开」</strong>（或复制 <code>${escapeHtml(panelUrl)}</code> 到浏览器）。<br/>2. 在浏览器菜单点击 <strong>「添加到主屏幕」</strong> / <strong>「安装应用」</strong>。<br/>3. 以后直接点手机桌面上的 <strong>Box 面板</strong> 图标即可全屏进入，无需打开 KernelSU！`;
+          openBtn.style.display = '';
+        }
+        document.getElementById('shortcutModal').classList.add('open');
+      }
+
+      document.getElementById('addToHomeBtn').addEventListener('click', async function () {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          if (choice && choice.outcome === 'accepted') {
+            showToast('正在添加到手机桌面...', 'success');
+          }
+          return;
+        }
+        openShortcutGuide();
+      });
+
+      document.getElementById('shortcutCloseBtn').addEventListener('click', () => {
+        document.getElementById('shortcutModal').classList.remove('open');
+      });
+      document.getElementById('shortcutCopyBtn').addEventListener('click', () => {
+        const panelUrl = state.panel_url || 'http://127.0.0.1:9099/';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(panelUrl).then(() => showToast('已复制面板地址', 'success')).catch(() => showToast(panelUrl));
+        } else {
+          showToast(panelUrl);
+        }
+      });
+      document.getElementById('shortcutOpenBtn').addEventListener('click', function () {
+        withBusy(this, '正在打开...', async () => {
+          const res = await callBackend('open_browser');
+          if (res.ok) {
+            document.getElementById('shortcutModal').classList.remove('open');
+            showToast(res.message || '已拉起浏览器', 'success');
+          } else {
+            showToast(res.error || '打开失败，请手动复制地址到浏览器', 'error');
+          }
+        });
+      });
+
+      // 填入当前 WiFi 名称
+      document.getElementById('fillCurrentWifiBtn').addEventListener('click', function () {
+        const net = state.network || {};
+        if (net.type === 'wifi' && net.ssid) {
+          document.getElementById('wifiSsidInput').value = net.ssid;
+          showToast(`已填入当前 WiFi：${net.ssid}`);
+        } else {
+          showToast('当前未连接 WiFi 或未获取到 SSID', 'error');
+        }
+      });
+
+      // 添加指定 WiFi 规则
+      document.getElementById('addWifiRuleBtn').addEventListener('click', function () {
+        const ssidInput = document.getElementById('wifiSsidInput');
+        const subSelect = document.getElementById('wifiRuleSubSelect');
+        const ssid = ssidInput.value.trim();
+        const subId = subSelect.value;
+
+        if (!ssid) {
+          showToast('请输入 WiFi 名称', 'error');
+          ssidInput.focus();
+          return;
+        }
+        if (!subId) {
+          showToast('请先添加并选择一个订阅', 'error');
+          return;
+        }
+
+        withBusy(this, '保存规则...', async () => {
+          const res = await callBackend('add_wifi_rule', [ssid, subId]);
+          if (res.ok) {
+            ssidInput.value = '';
+            showToast(res.message || '规则已保存', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '保存失败', 'error');
+          }
+        });
+      });
+
+      // 删除指定 WiFi 规则
+      document.getElementById('wifiRuleList').addEventListener('click', function (e) {
+        const btn = e.target.closest('button[data-del-wifi]');
+        if (!btn) return;
+        const ssid = btn.getAttribute('data-del-wifi');
+        withBusy(btn, '...', async () => {
+          const res = await callBackend('del_wifi_rule', [ssid]);
+          if (res.ok) {
+            showToast(res.message || '规则已删除', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '删除失败', 'error');
+          }
+        });
+      });
+
+      // 预览模式模拟切网
+      document.getElementById('mockSwitchNetBtn').addEventListener('click', async () => {
+        if (isKsuEnv) return;
+        mockNetIdx = (mockNetIdx + 1) % MOCK_NETS.length;
+        const mock = loadMock();
+        mock.network = MOCK_NETS[mockNetIdx];
+        const msg = applyMockAutoSwitch(mock);
+        saveMock(mock);
+        showToast(`模拟切换网络 → ${mock.network.type === 'wifi' ? 'WiFi: ' + mock.network.ssid : '移动流量'} | ${msg}`, 'success');
+        await refreshStatus(true);
+      });
+
+      // 改名弹窗
+      function closeRenameModal() {
+        document.getElementById('renameModal').classList.remove('open');
+        pendingRenameId = null;
+      }
+      document.getElementById('renameCancelBtn').addEventListener('click', closeRenameModal);
+      document.getElementById('renameConfirmBtn').addEventListener('click', function () {
+        const newName = document.getElementById('renameInput').value.trim();
+        if (!newName) {
+          showToast('名称不能为空', 'error');
+          return;
+        }
+        const id = pendingRenameId;
+        withBusy(this, '保存中...', async () => {
+          const res = await callBackend('rename', [id, newName]);
+          if (res.ok) {
+            closeRenameModal();
+            showToast('改名成功', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '改名失败', 'error');
+          }
+        });
+      });
+      document.getElementById('renameInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('renameConfirmBtn').click();
+      });
+
+      // 删除弹窗
+      function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.remove('open');
+        pendingDeleteId = null;
+      }
+      document.getElementById('deleteCancelBtn').addEventListener('click', closeDeleteModal);
+      document.getElementById('deleteConfirmBtn').addEventListener('click', function () {
+        const id = pendingDeleteId;
+        withBusy(this, '删除中...', async () => {
+          const res = await callBackend('delete', [id]);
+          if (res.ok) {
+            closeDeleteModal();
+            showToast('已删除', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '删除失败', 'error');
+          }
+        });
+      });
+
+      // 打开 Zashboard
+      function navigateToZashboard() {
+        const target = state.dashboard_url || 'http://127.0.0.1:9090/ui/';
+        window.location.href = target;
+      }
+      document.getElementById('openZashboardBtn').addEventListener('click', function () {
+        if (!state.running) {
+          showToast('代理服务未运行，请先点击「启动服务」再打开 Zashboard', 'error');
+          return;
+        }
+        if (state.dashboard_ready === false) {
+          document.getElementById('zashModal').classList.add('open');
+          return;
+        }
+        navigateToZashboard();
+      });
+      document.getElementById('zashCancelBtn').addEventListener('click', () => {
+        document.getElementById('zashModal').classList.remove('open');
+      });
+      document.getElementById('zashForceOpenBtn').addEventListener('click', () => {
+        document.getElementById('zashModal').classList.remove('open');
+        navigateToZashboard();
+      });
+      document.getElementById('zashDownloadBtn').addEventListener('click', function () {
+        withBusy(this, '下载中...', async () => {
+          const res = await callBackend('install_zashboard');
+          if (res.ok) {
+            document.getElementById('zashModal').classList.remove('open');
+            showToast('Zashboard 下载完成，正在打开...', 'success');
+            await refreshStatus(true);
+            setTimeout(navigateToZashboard, 500);
+          } else {
+            showToast(res.error || '下载失败', 'error');
+          }
+        });
+      });
+
+      // 启停服务 & 刷新
+      let dlPollTimer = null;
+
+      function formatSizeKB(kb) {
+        kb = Number(kb) || 0;
+        if (kb >= 1024) return (kb / 1024).toFixed(2) + ' MB';
+        return kb + ' KB';
+      }
+
+      function formatSpeedKBS(kbs) {
+        kbs = Number(kbs) || 0;
+        if (kbs >= 1024) return (kbs / 1024).toFixed(2) + ' MB/s';
+        return kbs + ' KB/s';
+      }
+
+      function renderProgress(p) {
+        const panel = document.getElementById('dlPanel');
+        const stageEl = document.getElementById('dlStageText');
+        const pctEl = document.getElementById('dlPctText');
+        const fillEl = document.getElementById('dlProgressFill');
+        const sizeEl = document.getElementById('dlSizeText');
+        const speedEl = document.getElementById('dlSpeedText');
+        const errEl = document.getElementById('dlErrorText');
+
+        panel.classList.add('show');
+        const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
+        stageEl.textContent = p.stage || '正在下载...';
+        pctEl.textContent = pct + '%';
+        fillEl.style.width = pct + '%';
+        fillEl.className = 'progress-fill' + (p.state === 'done' ? ' done' : (p.state === 'error' ? ' error' : ''));
+
+        if (p.total_kb > 0) {
+          sizeEl.textContent = `${formatSizeKB(p.downloaded_kb)} / ${formatSizeKB(p.total_kb)}`;
+        } else if (p.downloaded_kb > 0) {
+          sizeEl.textContent = `已下载 ${formatSizeKB(p.downloaded_kb)}`;
+        } else {
+          sizeEl.textContent = p.state === 'done' ? '安装完成' : '连接中...';
+        }
+        speedEl.textContent = p.state === 'downloading' ? `⚡ ${formatSpeedKBS(p.speed_kbs)}` : (p.state === 'done' ? '完成' : '');
+
+        if (p.state === 'error' && p.error) {
+          errEl.textContent = '失败原因：' + p.error;
+          errEl.classList.add('show');
+        } else {
+          errEl.textContent = '';
+          errEl.classList.remove('show');
+        }
+      }
+
+      function startProgressPolling(btn) {
+        clearInterval(dlPollTimer);
+        dlPollTimer = setInterval(async () => {
+          const res = await callBackend('download_progress');
+          if (!res || !res.ok || !res.progress) return;
+          const p = res.progress;
+          renderProgress(p);
+          if (p.state === 'done') {
+            clearInterval(dlPollTimer);
+            dlPollTimer = null;
+            if (btn) { btn.disabled = false; btn.textContent = '下载内核'; }
+            showToast(p.stage || '内核下载成功！', 'success');
+            await refreshStatus(true);
+            setTimeout(() => {
+              document.getElementById('dlPanel').classList.remove('show');
+            }, 3500);
+          } else if (p.state === 'error') {
+            clearInterval(dlPollTimer);
+            dlPollTimer = null;
+            if (btn) { btn.disabled = false; btn.textContent = '重试下载'; }
+            showToast('内核下载失败：' + (p.error || '未知错误'), 'error');
+          }
+        }, 700);
+      }
+
+      document.getElementById('downloadKernelBtn').addEventListener('click', async function () {
+        const core = document.getElementById('kernelSelect').value || state.bin_name || 'mihomo';
+        this.disabled = true;
+        this.textContent = '下载中...';
+        renderProgress({ state: 'starting', percent: 2, downloaded_kb: 0, total_kb: 0, speed_kbs: 0, stage: `正在连接源下载 ${core}...`, error: '' });
+        const res = await callBackend('download_kernel_start', [core]);
+        if (res && res.ok) {
+          startProgressPolling(this);
+        } else {
+          this.disabled = false;
+          this.textContent = '重试下载';
+          renderProgress({ state: 'error', percent: 0, stage: '启动下载失败', error: res?.error || '未知错误' });
+          showToast(res?.error || '启动下载失败', 'error');
+        }
+      });
+
+      document.getElementById('stopOrigBoxBtn').addEventListener('click', function () {
+        withBusy(this, '停止中...', async () => {
+          const res = await callBackend('stop_original_box');
+          if (res.ok) {
+            showToast(res.message || '原版 Box 已停止', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '停止失败', 'error');
+          }
+        });
+      });
+
+      document.getElementById('toggleServiceBtn').addEventListener('click', function () {
+        const label = state.running ? '停止中...' : '启动中...';
+        withBusy(this, label, async () => {
+          const res = await callBackend('toggle_service');
+          if (res.ok) {
+            showToast(res.message || '操作成功', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '操作失败', 'error');
+          }
+        });
+      });
+      // 初始化 00:00 - 23:00 小时下拉选项
+      (function initNightHourOptions() {
+        const opts = Array.from({ length: 24 }, (_, h) => {
+          const pad = String(h).padStart(2, '0');
+          return `<option value="${h}">${pad}:00</option>`;
+        }).join('');
+        document.getElementById('nightStartSelect').innerHTML = opts;
+        document.getElementById('nightEndSelect').innerHTML = opts;
+        document.getElementById('nightStartSelect').value = '0';
+        document.getElementById('nightEndSelect').value = '6';
+      })();
+
+      document.getElementById('nightScopeSelect').addEventListener('change', function () {
+        document.getElementById('nightWifiBox').style.display = this.value === 'ssid' ? 'block' : 'none';
+      });
+
+      document.getElementById('nightFillWifiBtn').addEventListener('click', function () {
+        const net = state.network || {};
+        if (net.type === 'wifi' && net.ssid) {
+          document.getElementById('nightWifiInput').value = net.ssid;
+          showToast(`已填入当前 WiFi：${net.ssid}`);
+        } else {
+          showToast('当前未连接 WiFi 或未获取到 SSID', 'error');
+        }
+      });
+
+      async function saveNightConfig(btn) {
+        const enabled = document.getElementById('nightEnabledToggle').checked ? 'true' : 'false';
+        const sh = document.getElementById('nightStartSelect').value;
+        const eh = document.getElementById('nightEndSelect').value;
+        const scope = document.getElementById('nightScopeSelect').value || 'all';
+        const ssid = document.getElementById('nightWifiInput').value.trim();
+        const kw = document.getElementById('nightKeywordsInput').value.trim();
+
+        if (sh === eh) {
+          showToast('开始时间和结束时间不能相同', 'error');
+          return;
+        }
+        if (scope === 'ssid' && !ssid) {
+          showToast('请输入指定的校园网 WiFi 名称', 'error');
+          document.getElementById('nightWifiInput').focus();
+          return;
+        }
+        await withBusy(btn, '保存中...', async () => {
+          const res = await callBackend('set_night_config', [enabled, sh, eh, scope, ssid, kw]);
+          if (res.ok) {
+            showToast(res.message || '夜间规则已保存', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '保存失败', 'error');
+          }
+        });
+      }
+
+      document.getElementById('saveNightConfigBtn').addEventListener('click', function () {
+        saveNightConfig(this);
+      });
+      document.getElementById('nightEnabledToggle').addEventListener('change', function () {
+        saveNightConfig(document.getElementById('saveNightConfigBtn'));
+      });
+      document.getElementById('nightTestEnterBtn').addEventListener('click', function () {
+        withBusy(this, '切换中...', async () => {
+          const res = await callBackend('night_check', ['enter']);
+          if (res.ok) {
+            showToast(res.message || '已切为 DIRECT', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '切换失败', 'error');
+          }
+        });
+      });
+      document.getElementById('nightTestExitBtn').addEventListener('click', function () {
+        withBusy(this, '恢复中...', async () => {
+          const res = await callBackend('night_check', ['exit']);
+          if (res.ok) {
+            showToast(res.message || '已恢复白天节点', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '恢复失败', 'error');
+          }
+        });
+      });
+
+      document.getElementById('checkNowBtn').addEventListener('click', function () {
+        withBusy(this, '检测中...', async () => {
+          const res = await callBackend('auto_switch', ['force']);
+          if (res.ok) {
+            showToast(res.message || '检测完成', 'success');
+            await refreshStatus(true);
+          } else {
+            showToast(res.error || '检测失败', 'error');
+          }
+        });
+      });
+
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        refreshStatus(false);
+      });
+
+      // 从系统设置切完 WiFi 返回面板时自动刷新最新状态与「当前使用中」订阅
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !busy) {
+          refreshStatus(true);
+        }
+      });
+      window.addEventListener('focus', () => {
+        if (!busy) refreshStatus(true);
+      });
+      setInterval(() => {
+        if (!document.hidden && !busy) {
+          refreshStatus(true);
+        }
+      }, 6000);
+
+      ['renameModal', 'deleteModal', 'zashModal', 'shortcutModal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', function (e) {
+          if (e.target === this) this.classList.remove('open');
+        });
+      });
+
+      if (isStandalonePwa) {
+        document.getElementById('shortcutBar').classList.add('hidden');
+      }
+      if (!isKsuEnv && !isLocalHttpEnv) {
+        document.getElementById('previewBanner').classList.add('show');
+      }
+      refreshStatus(true).then(() => {
+        if (isLocalHttpEnv && !isStandalonePwa && new URLSearchParams(window.location.search).get('add_shortcut') === '1') {
+          openShortcutGuide();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
