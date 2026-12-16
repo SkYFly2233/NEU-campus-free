@@ -190,6 +190,11 @@ DOMAIN-SUFFIX,mifile.cn
 DOMAIN-SUFFIX,mipay.com
 DOMAIN-SUFFIX,duokan.com
 
+# tailscale
+DOMAIN-SUFFIX,ts.net
+IP-CIDR,100.64.0.0/10,no-resolve
+IP-CIDR6,fd7a:115c:a1e0::/48,no-resolve
+
 # ------------------------------------------------------------------------------
 # 四、校园网网段直连（东北大学；no-resolve 避免对域名规则触发 DNS）
 # ------------------------------------------------------------------------------
