@@ -110,6 +110,7 @@ PROCESS-NAME,com.midea.vm.washer
 PROCESS-NAME,com.wheeltop.ride
 PROCESS-NAME,com.giantkunshan.giant
 PROCESS-NAME,com.vivo.vivotws
+PROCESS-NAME,io.github.ccch1mneyyy.dsh_app
 
 # 安卓游戏直连（防代理延迟/掉线）
 PROCESS-NAME,com.hypergryph.arknights
