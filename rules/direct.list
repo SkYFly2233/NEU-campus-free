@@ -168,6 +168,13 @@ PROCESS-NAME,ForzaHorizon3.exe
 PROCESS-NAME,forza_x64_release_final.exe
 PROCESS-NAME,ForzaHorizon6.exe
 
+# IPGW-Meta
+PROCESS-NAME,ipgw-web.exe
+PROCESS-NAME,ipgw-gui.exe
+PROCESS-NAME,ipgw.exe
+PROCESS-NAME,ipgw-legacy.exe
+PROCESS-NAME,ipgw-meta.exe
+
 # ------------------------------------------------------------------------------
 # 三、通用域名区（校内站点、高校 PT、百度网盘、购物、CSDN、小米全系）
 # ------------------------------------------------------------------------------
